@@ -1,0 +1,21 @@
+GIMP Palette
+Name: Escoba
+Columns: 6
+#
+ 27  20  32	contorno
+244 234 210	papel
+217 201 163	papel_sombra
+138 111  77	marron
+224 165  38	oro
+246 211  91	oro_claro
+168 104  26	oro_oscuro
+200  53  47	rojo
+232 100  90	rojo_claro
+122  31  43	rojo_oscuro
+ 47  95 168	azul
+108 155 224	azul_claro
+ 29  53 102	azul_oscuro
+ 63 143  74	verde
+127 196 106	verde_claro
+ 31  82  51	verde_oscuro
+170 180 194	acero
