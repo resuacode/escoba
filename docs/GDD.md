@@ -36,7 +36,7 @@
 | **PvE** | 1 humano + 1‑3 bots (2, 3 o 4 jugadores; parejas con 4) | M2 (1v1) / M3 (3‑4) |
 | **Hot‑seat (PvP local)** | 2‑4 humanos en un dispositivo, con **pantalla de pase**; se pueden mezclar bots | M3 |
 | **Online (PvP)** | 2‑4 jugadores con Photon; salas privadas por código y partida rápida | M6 |
-| **Tutorial** | Partida guiada con mano preparada | M5 |
+| **Tutorial** | Partida guiada de 6 pasos con mano y mesa fijas: captura simple, combinación de 3 cartas, captura obligatoria, escoba y puntuación. Jugada obligada (solo se pueden tocar las cartas indicadas); la IA rival hace jugadas fijas. Al terminar vuelve al menú | M5 (hecho) |
 
 **Parejas (4 jugadores):** compañeros enfrente; puntuación y baza compartidas; en PvE el humano tiene un bot de compañero; en hot‑seat cualquier combinación humano/bot.
 

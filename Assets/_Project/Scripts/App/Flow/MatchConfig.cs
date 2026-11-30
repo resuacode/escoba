@@ -13,7 +13,7 @@ namespace Escoba.App
     public sealed class MatchConfig
     {
         public MatchConfig(RulesPreset preset, BotDifficulty difficulty, IReadOnlyList<SeatType> seats, bool teams = false,
-            ulong? seed = null, IReadOnlyList<string> playerNames = null)
+            ulong? seed = null, IReadOnlyList<string> playerNames = null, bool isTutorial = false)
         {
             if (seats == null || seats.Count < 2 || seats.Count > 4)
             {
@@ -30,6 +30,7 @@ namespace Escoba.App
             Seats = seats.ToArray();
             Teams = teams;
             Seed = seed;
+            IsTutorial = isTutorial;
             PlayerNames = Enumerable.Range(0, seats.Count)
                 .Select(i => playerNames != null && i < playerNames.Count ? PlayerNameRules.Sanitize(playerNames[i]) : null)
                 .ToArray();
@@ -53,6 +54,9 @@ namespace Escoba.App
         /// <summary>Semilla fija (para reproducir una partida) o null para una aleatoria.</summary>
         public ulong? Seed { get; }
 
+        /// <summary>Partida del tutorial guiado (reparto fijo y jugadas de la IA predefinidas).</summary>
+        public bool IsTutorial { get; }
+
         /// <summary>Número de jugadores.</summary>
         public int PlayerCount => Seats.Count;
 
@@ -74,7 +78,11 @@ namespace Escoba.App
             return new MatchConfig(preset, difficulty, seats, teams);
         }
 
+        /// <summary>Tutorial guiado: un humano contra una IA, con la semilla fija del guion.</summary>
+        public static MatchConfig Tutorial(RulesPreset preset) =>
+            new MatchConfig(preset, BotDifficulty.Easy, new[] { SeatType.Human, SeatType.Bot }, false, TutorialScript.Seed, null, true);
+
         /// <summary>Misma configuración con otra semilla (null = aleatoria), para la revancha.</summary>
-        public MatchConfig WithSeed(ulong? seed) => new MatchConfig(Preset, Difficulty, Seats, Teams, seed, PlayerNames);
+        public MatchConfig WithSeed(ulong? seed) => new MatchConfig(Preset, Difficulty, Seats, Teams, seed, PlayerNames, IsTutorial);
     }
 }

@@ -117,14 +117,15 @@ namespace Escoba.Editor.Build
             // Menú principal
             RectTransform main = CreateRect("MainPanel", safe);
             Place(main, Center, new Vector2(0f, -90f), new Vector2(720f, 700f));
-            VerticalLayout(main, 22f);
+            VerticalLayout(main, 18f);
 
-            Button playAi = CreateButton(main, "PlayAiButton", "menu.play_ai", new Vector2(680f, 96f));
-            Button playLocal = CreateButton(main, "PlayLocalButton", "menu.play_local", new Vector2(680f, 96f));
+            Button playAi = CreateButton(main, "PlayAiButton", "menu.play_ai", new Vector2(680f, 84f));
+            Button playLocal = CreateButton(main, "PlayLocalButton", "menu.play_local", new Vector2(680f, 84f));
             Button playOnline = ComingSoonButton(main, "PlayOnlineButton", "menu.play_online");
-            Button howTo = CreateButton(main, "HowToPlayButton", "menu.how_to_play", new Vector2(680f, 96f));
-            Button settingsButton = CreateButton(main, "SettingsButton", "menu.settings", new Vector2(680f, 96f));
-            Button quit = CreateButton(main, "QuitButton", "menu.quit", new Vector2(680f, 96f));
+            Button tutorial = CreateButton(main, "TutorialButton", "menu.tutorial", new Vector2(680f, 84f));
+            Button howTo = CreateButton(main, "HowToPlayButton", "menu.how_to_play", new Vector2(680f, 84f));
+            Button settingsButton = CreateButton(main, "SettingsButton", "menu.settings", new Vector2(680f, 84f));
+            Button quit = CreateButton(main, "QuitButton", "menu.quit", new Vector2(680f, 84f));
 
             TextMeshProUGUI version = CreateText(safe, "Version", null, 24f, TextAlignmentOptions.BottomRight, new Color(1f, 1f, 1f, 0.6f));
             Place(version.rectTransform, new Vector2(1f, 0f), new Vector2(-220f, 30f), new Vector2(420f, 40f));
@@ -211,6 +212,7 @@ namespace Escoba.Editor.Build
             SetField(controller, "_playAiButton", playAi);
             SetField(controller, "_playLocalButton", playLocal);
             SetField(controller, "_comingSoonButtons", new Object[] { playOnline });
+            SetField(controller, "_tutorialButton", tutorial);
             SetField(controller, "_howToPlayButton", howTo);
             SetField(controller, "_howToPlayPanel", howToPlayPanel);
             SetField(controller, "_creditsButton", credits);
@@ -349,6 +351,7 @@ namespace Escoba.Editor.Build
             PassScreenPanel passScreen = BuildPassScreen(safe);
             PausePanel pause = BuildPausePanel(safe);
             SetField(menuButton, "_pause", pause);
+            TutorialPanel tutorialPanel = BuildTutorialPanel(safe);
 
             // Capa de partículas (escoba, siete de oros, confeti final); se pone delante al usarse.
             RectTransform effectsLayer = CreateRect("Effects", safe);
@@ -374,8 +377,49 @@ namespace Escoba.Editor.Build
             SetField(controller, "_roundSummary", summary);
             SetField(controller, "_gameOver", gameOver);
             SetField(controller, "_passScreen", passScreen);
+            SetField(controller, "_tutorialPanel", tutorialPanel);
 
             Save(scene, SceneNames.Game);
+        }
+
+        /// <summary>Cuadro de mensajes del tutorial, en la columna izquierda (libre con 2 jugadores).</summary>
+        private static TutorialPanel BuildTutorialPanel(RectTransform parent)
+        {
+            RectTransform root = CreateRect("TutorialPanel", parent);
+            Stretch(root);
+
+            Image content = CreateImage(root, "Content", PanelColor, RoundedSprite);
+            Place(content.rectTransform, Center, new Vector2(-735f, 75f), new Vector2(420f, 540f));
+
+            TextMeshProUGUI progress = CreateText(content.transform, "Progress", "tutorial.progress", 26f, TextAlignmentOptions.Center, Gold);
+            Place(progress.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(380f, 40f));
+            TextMeshProUGUI body = CreateText(content.transform, "Body", "tutorial.intro", 30f, TextAlignmentOptions.TopLeft, TextLight);
+            Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(380f, 260f));
+            AutoSize(body, 20f, 30f);
+
+            Button next = CreateButton(content.transform, "NextButton", "tutorial.next", new Vector2(340f, 76f), 32f);
+            Place((RectTransform)next.transform, new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(340f, 76f));
+            next.image.color = Gold;
+            Button exit = CreateButton(content.transform, "ExitButton", "tutorial.exit", new Vector2(340f, 64f), 26f);
+            Place((RectTransform)exit.transform, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(340f, 64f));
+
+            // Aviso al tocar una carta no permitida (sobre el texto del paso).
+            Image notice = CreateImage(content.transform, "Notice", Gold, RoundedSprite);
+            Place(notice.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 232f), new Vector2(380f, 60f));
+            TextMeshProUGUI noticeText = CreateText(notice.transform, "Text", "tutorial.blocked", 24f, TextAlignmentOptions.Center, TextDark);
+            Stretch(noticeText.rectTransform, 8f);
+            AutoSize(noticeText, 16f, 24f);
+            notice.gameObject.SetActive(false);
+
+            var panel = root.gameObject.AddComponent<TutorialPanel>();
+            SetField(panel, "_content", content.gameObject);
+            SetField(panel, "_progress", progress.GetComponent<LocalizedText>());
+            SetField(panel, "_body", body.GetComponent<LocalizedText>());
+            SetField(panel, "_notice", notice.gameObject);
+            SetField(panel, "_nextButton", next);
+            SetField(panel, "_nextLabel", next.GetComponentInChildren<LocalizedText>());
+            SetField(panel, "_exitButton", exit);
+            return panel;
         }
 
         private static SeatPanelView BuildSeatPanel(RectTransform parent, string name, Vector2 position)
@@ -834,9 +878,9 @@ namespace Escoba.Editor.Build
 
         private static Button ComingSoonButton(Transform parent, string name, string key)
         {
-            Button button = CreateButton(parent, name, key, new Vector2(680f, 96f));
+            Button button = CreateButton(parent, name, key, new Vector2(680f, 84f));
             TMP_Text label = button.GetComponentInChildren<TMP_Text>();
-            label.rectTransform.offsetMin = new Vector2(8f, 30f);
+            label.rectTransform.offsetMin = new Vector2(8f, 26f);
             label.rectTransform.offsetMax = new Vector2(-8f, -2f);
             TextMeshProUGUI soon = CreateText(button.transform, "ComingSoon", "menu.coming_soon", 24f, TextAlignmentOptions.Bottom, new Color(0.3f, 0.22f, 0.05f, 1f));
             Stretch(soon.rectTransform, 6f);

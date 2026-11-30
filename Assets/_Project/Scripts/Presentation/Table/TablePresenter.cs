@@ -70,6 +70,11 @@ namespace Escoba.Presentation
         private int _turn = -1;
         private PlaySelection _selection;
         private Action<PlayCardCommand> _submit;
+        private Card? _guideCard;
+        private readonly HashSet<Card> _guideTable = new HashSet<Card>();
+
+        /// <summary>Se lanza cuando el jugador intenta tocar una carta que la guía del tutorial no permite.</summary>
+        public event Action GuideBlocked;
 
         /// <summary>Multiplicador de velocidad de las animaciones (1 = normal).</summary>
         public float Speed { get; set; } = 1f;
@@ -266,6 +271,36 @@ namespace Escoba.Presentation
             }
 
             RefreshSelection();
+        }
+
+        /// <summary>
+        /// Guía obligada (tutorial): solo se pueden tocar la carta de la mano y las cartas de la mesa
+        /// indicadas, que se resaltan. Con <c>handCard</c> null se quita la guía.
+        /// </summary>
+        public void SetGuide(Card? handCard, IEnumerable<Card> tableCards = null)
+        {
+            _guideCard = handCard;
+            _guideTable.Clear();
+            if (handCard.HasValue && tableCards != null)
+            {
+                _guideTable.UnionWith(tableCards);
+            }
+
+            RefreshSelection();
+        }
+
+        private bool IsGuided(Card card) => _guideCard.HasValue && (_guideCard.Value == card || _guideTable.Contains(card));
+
+        /// <summary>Indica si la guía impide tocar la carta (hay guía y no es una de las indicadas).</summary>
+        private bool IsBlockedByGuide(Card card)
+        {
+            if (!_guideCard.HasValue || IsGuided(card))
+            {
+                return false;
+            }
+
+            GuideBlocked?.Invoke();
+            return true;
         }
 
         /// <summary>Termina el turno del viewer (sin jugar).</summary>
@@ -783,7 +818,9 @@ namespace Escoba.Presentation
             bool hasCaptures = _selection.Captures.Count > 0;
             foreach (Card card in _viewerHand)
             {
-                _faceViews[card.Id].SetHighlight(_selection.SelectedCard == card ? CardHighlight.Selected : CardHighlight.None);
+                CardHighlight highlight = _selection.SelectedCard == card ? CardHighlight.Selected
+                    : IsGuided(card) ? CardHighlight.Candidate : CardHighlight.None;
+                _faceViews[card.Id].SetHighlight(highlight);
             }
 
             foreach (Card card in _table)
@@ -795,7 +832,7 @@ namespace Escoba.Presentation
                 }
                 else
                 {
-                    view.SetHighlight(_selection.IsCandidate(card) ? CardHighlight.Candidate : CardHighlight.None);
+                    view.SetHighlight(_selection.IsCandidate(card) || IsGuided(card) ? CardHighlight.Candidate : CardHighlight.None);
                 }
 
                 view.SetDimmed(cardSelected && hasCaptures && !_selection.IsCandidate(card));
@@ -827,6 +864,11 @@ namespace Escoba.Presentation
             }
 
             Card card = view.Card.Value;
+            if (IsBlockedByGuide(card))
+            {
+                return;
+            }
+
             if (_viewerHand.Contains(card))
             {
                 if (eventData.clickCount >= 2)
@@ -881,7 +923,7 @@ namespace Escoba.Presentation
 
         private void OnCardDragStarted(CardView view)
         {
-            if (_selection != null && view.Card.HasValue && _selection.SelectedCard != view.Card)
+            if (_selection != null && view.Card.HasValue && _selection.SelectedCard != view.Card && !IsBlockedByGuide(view.Card.Value))
             {
                 _selection.SelectHandCard(view.Card.Value);
             }
@@ -896,7 +938,7 @@ namespace Escoba.Presentation
 
             bool overTable = _tableDropZone != null
                              && RectTransformUtility.RectangleContainsScreenPoint(_tableDropZone, eventData.position, eventData.pressEventCamera);
-            if (overTable)
+            if (overTable && !(_guideCard.HasValue && _guideCard.Value != view.Card.Value))
             {
                 PlayCardCommand quick = _selection.TryQuickPlay(_viewer, view.Card.Value);
                 if (quick != null)

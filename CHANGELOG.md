@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Unreleased]
 
+### Added — M5: tutorial guiado
+- **Tutorial guiado** (botón «Tutorial» en el menú; gallego «Titorial», término confirmado en el DRAG): partida real 1 contra 1 con cartas fijas y jugada obligada en cada paso (captura simple, combinación de tres cartas, captura obligatoria y escoba). Cuadro de mensajes a la izquierda de la mesa, cartas resaltadas, aviso al tocar una carta no permitida y botón para salir. La IA rival hace jugadas fijas y, al terminar, se vuelve al menú.
+- Core: `ScriptedDeal` y `GameEngine.CreateScripted` (primera ronda con reparto fijo; sigue siendo determinista).
+- App: `TutorialScript`, `TutorialStep`, `TutorialRunner`, `TutorialPanel` y `MatchConfig.Tutorial`.
+- Presentation: `TablePresenter.SetGuide` (bloqueo y resaltado de la jugada guiada).
+- Textos del tutorial en es, gl y en.
+- Tests: `ScriptedDealTests` y `TutorialScriptTests` (EditMode) y `TutorialPlayTests` (PlayMode, tutorial completo en la escena real). Total: 216 EditMode + 13 PlayMode.
+
+### Changed
+- Los botones del menú principal son algo más bajos (84 px) para que quepa el del tutorial.
+
 ## [0.5.0] - 2026-11-25
 Pulido (M5): ajustes, pausa, efectos de sonido y música, «Cómo se juega», créditos, animaciones y partículas, accesibilidad y mejor encaje en pantallas panorámicas. Gallego como idioma por defecto.
 

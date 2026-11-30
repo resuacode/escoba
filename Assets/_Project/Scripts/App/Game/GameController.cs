@@ -24,6 +24,7 @@ namespace Escoba.App
         [SerializeField] private RoundSummaryPanel _roundSummary;
         [SerializeField] private GameOverPanel _gameOver;
         [SerializeField] private PassScreenPanel _passScreen;
+        [SerializeField] private TutorialPanel _tutorialPanel;
 
         [Header("Depuración")]
         [Tooltip("Todos los asientos los juega la IA (pruebas automáticas).")]
@@ -86,7 +87,9 @@ namespace Escoba.App
             Debug.Log($"[Escoba] Nueva partida ({_config.PlayerCount} jugadores, parejas: {_config.Teams}, humanos: {_config.HumanCount}). Semilla: {Seed}");
 
             RulesConfig rules = _config.Preset.ToRulesConfig(_config.PlayerCount, _config.Teams);
-            _engine = new GameEngine(rules, Seed);
+            _engine = _config.IsTutorial
+                ? GameEngine.CreateScripted(rules, Seed, TutorialScript.Deal())
+                : new GameEngine(rules, Seed);
             _pacingRng = new Pcg32Random(Seed, BotRandomStream + 1);
 
             _controllers = new IPlayerController[_config.PlayerCount];
@@ -122,11 +125,25 @@ namespace Escoba.App
 
             _table.Initialize(settings.CardSkin, rules, _seatNames, _localSeat, !_hotSeat);
             _table.UpdateScores(_scoreboardNames, Scores());
+            if (_config.IsTutorial)
+            {
+                _table.GuideBlocked += _tutorialPanel.ShowBlockedNotice;
+                var tutorial = new TutorialRunner(_engine, _table, _tutorialPanel, _controllers[TutorialScript.HumanSeat], PlayEvents, ThinkSeconds);
+                StartCoroutine(tutorial.Run());
+                return;
+            }
+
+            _tutorialPanel.Hide();
             StartCoroutine(RunGame());
         }
 
         private void OnDestroy()
         {
+            if (_table != null && _tutorialPanel != null)
+            {
+                _table.GuideBlocked -= _tutorialPanel.ShowBlockedNotice;
+            }
+
             if (AppContext.User != null)
             {
                 AppContext.User.Changed -= ApplySpeed;

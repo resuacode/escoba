@@ -53,6 +53,7 @@ Norma de referencia: **Normas ortográficas e morfolóxicas do idioma galego (RA
 | Desarrollo / sonido / herramienta | **desenvolvemento**, **son**, **ferramenta** | DRAG |
 | Sí (interruptor) | **Si** / **Non** (adverbio de afirmación *si*, sin tilde; en gallego tampoco lleva tilde el pronombre *si*) | DRAG *si* (consulta 2026-11-25) |
 | Daltonismo / contraste | **daltonismo**, **contraste** ("Alto contraste (daltonismo)") | DRAG (consulta 2026-11-25) |
+| Tutorial | **titorial** (substantivo masculino, Informática: «módulo que explica o funcionamento dun programa ou aplicación») | DRAG *titorial* (consulta 2026-11-30) — https://academia.gal/dicionario/-/termo/titorial |
 | Interfaz | **interface** (femenino: "Interface grande") | DRAG *interface* |
 | Pretéritos | **xogou, levou, deixou, fixo, gañou** (sin tiempos compuestos: "Ha ganado" → "Gañou") | formas normativas |
 

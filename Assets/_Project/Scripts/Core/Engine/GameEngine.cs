@@ -14,6 +14,7 @@ namespace Escoba.Core
         private const int DoubleEscobaMultiplier = 2;
 
         private readonly GameState _state;
+        private ScriptedDeal _scripted;
 
         /// <summary>Crea una partida nueva con una copia validada de las reglas.</summary>
         public GameEngine(RulesConfig rules, ulong seed)
@@ -37,7 +38,24 @@ namespace Escoba.Core
         /// <summary>Estado completo (solo lectura). Para jugadores, usar <see cref="GetView"/>.</summary>
         public GameState State => _state;
 
-        /// <summary>Elige al azar el primer repartidor y empieza la primera ronda.</summary>
+        /// <summary>
+        /// Crea una partida cuya primera ronda se reparte con las cartas fijas de <paramref name="deal"/>
+        /// (tutorial y ejemplos). Las rondas siguientes se reparten al azar con la semilla.
+        /// </summary>
+        public static GameEngine CreateScripted(RulesConfig rules, ulong seed, ScriptedDeal deal)
+        {
+            if (deal == null)
+            {
+                throw new ArgumentNullException(nameof(deal));
+            }
+
+            var engine = new GameEngine(rules, seed);
+            deal.Validate(engine._state.Rules);
+            engine._scripted = deal;
+            return engine;
+        }
+
+        /// <summary>Elige al azar el primer repartidor (o el del reparto fijo) y empieza la primera ronda.</summary>
         public IReadOnlyList<GameEvent> StartGame()
         {
             if (_state.Phase != GamePhase.NotStarted)
@@ -46,7 +64,7 @@ namespace Escoba.Core
             }
 
             var events = new List<GameEvent>();
-            _state.Dealer = _state.Rng.Next(_state.PlayerCount);
+            _state.Dealer = _scripted != null ? _scripted.Dealer : _state.Rng.Next(_state.PlayerCount);
             StartRound(events);
             return events;
         }
@@ -165,9 +183,17 @@ namespace Escoba.Core
             _state.Phase = GamePhase.Playing;
             events.Add(new RoundStartedEvent(_state.RoundNumber, _state.Dealer));
 
-            DealHands(events);
+            Card[] tableCards;
+            if (_scripted != null && _state.RoundNumber == 1)
+            {
+                tableCards = DealScripted(events);
+            }
+            else
+            {
+                DealHands(events);
+                tableCards = DrawCards(rules.InitialTableCards);
+            }
 
-            Card[] tableCards = DrawCards(rules.InitialTableCards);
             _state.TableList.AddRange(tableCards);
             events.Add(new TableDealtEvent(tableCards));
 
@@ -178,6 +204,35 @@ namespace Escoba.Core
 
             _state.CurrentSeat = _state.Mano;
             events.Add(new TurnChangedEvent(_state.CurrentSeat));
+        }
+
+        /// <summary>Reparte las cartas fijas de la primera ronda y las quita del mazo. Devuelve las de la mesa.</summary>
+        private Card[] DealScripted(List<GameEvent> events)
+        {
+            int playerCount = _state.PlayerCount;
+            for (int seat = 0; seat < playerCount; seat++)
+            {
+                foreach (Card card in _scripted.Hands[seat])
+                {
+                    _state.DeckList.Remove(card);
+                    _state.HandsList[seat].Add(card);
+                }
+            }
+
+            Card[] table = _scripted.Table.ToArray();
+            foreach (Card card in table)
+            {
+                _state.DeckList.Remove(card);
+            }
+
+            int mano = _state.Mano;
+            for (int offset = 0; offset < playerCount; offset++)
+            {
+                int seat = (mano + offset) % playerCount;
+                events.Add(new HandDealtEvent(seat, _state.HandsList[seat].ToArray()));
+            }
+
+            return table;
         }
 
         private void DealHands(List<GameEvent> events)

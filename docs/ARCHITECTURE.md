@@ -29,7 +29,7 @@ Carpeta `Assets/_Project/Scripts/Core/`, namespace `Escoba.Core`.
 | `RulesConfig` | Opciones de reglas (ver `escoba-rules` §8); `Validate()` comprueba que el mazo se reparte exacto |
 | `GameState` | Manos, mesa, mazo, bazas y escobas por bando, puntuaciones, fase, repartidor, turno, último que capturó; `ComputeHash()` (FNV‑1a) y `TotalCardCount()`. Solo el motor lo modifica (miembros `internal`) |
 | `IGameCommand` | `PlayCardCommand { Seat, CardId, CaptureIds }` (vacío = dejar carta) y `StartNextRoundCommand` |
-| `GameEngine` | `StartGame()`, `Validate(cmd) → CommandValidation`, `Apply(cmd) → IReadOnlyList<GameEvent>` (lanza `InvalidCommandException`), `GetView(seat)` |
+| `GameEngine` | `CreateScripted(rules, seed, ScriptedDeal)` (primera ronda con cartas fijas: tutorial), `StartGame()`, `Validate(cmd) → CommandValidation`, `Apply(cmd) → IReadOnlyList<GameEvent>` (lanza `InvalidCommandException`), `GetView(seat)` |
 | `LegalMoves` | Capturas posibles de una carta y jugadas legales de un asiento (respeta la captura obligatoria) |
 | `Setenta` / `RoundScorer` | Setenta clásica y puntuación de ronda (funciones puras) |
 | `PlayerView` / `SideView` | Instantánea de lo visible para un asiento: mano propia, mesa, recuentos, bazas públicas, puntuaciones |
@@ -74,6 +74,7 @@ sequenceDiagram
 ## Presentación y App (implementado en M2)
 | Tipo | Ensamblado | Responsabilidad |
 |---|---|---|
+| `TutorialRunner` / `TutorialScript` / `TutorialPanel` | App | Tutorial guiado: `GameController` delega en `TutorialRunner` si `MatchConfig.IsTutorial`. El guion (`TutorialScript`) fija el reparto, los pasos y las jugadas de la IA; el runner pide la jugada al humano con `TablePresenter.SetGuide` (solo se pueden tocar las cartas indicadas) y aplica las jugadas por el motor como en cualquier partida. |
 | `GameController` | App | Bucle de partida: crea `GameEngine` y un `IPlayerController` por asiento, pide jugadas, valida/aplica y entrega los eventos a la mesa. Muestra resumen y fin de partida. Registra la semilla en consola. |
 | `IPlayerController` | Core | `RequestCommand(PlayerView, Action<PlayCardCommand>)`; implementado por `HumanLocalController` (Presentation) y `AIController` (AI). El retardo de "pensar" lo añade `GameController`. |
 | `TablePresenter` | Presentation | Reproduce eventos con animaciones (corrutinas) sobre un modelo visual propio alimentado solo con eventos públicos y la mano local; `FindInconsistency(view)` lo compara con el motor tras cada jugada (error en consola si difiere). Gestiona la interacción humana. |

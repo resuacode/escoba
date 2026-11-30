@@ -27,6 +27,7 @@ namespace Escoba.App
         [SerializeField] private Button[] _comingSoonButtons = new Button[0];
         [SerializeField] private Button _settingsButton;
         [SerializeField] private SettingsPanel _settingsPanel;
+        [SerializeField] private Button _tutorialButton;
         [SerializeField] private Button _howToPlayButton;
         [SerializeField] private HowToPlayPanel _howToPlayPanel;
         [SerializeField] private Button _creditsButton;
@@ -76,6 +77,7 @@ namespace Escoba.App
             }
 
             _settingsButton.onClick.AddListener(OpenSettings);
+            _tutorialButton.onClick.AddListener(StartTutorial);
             _howToPlayButton.onClick.AddListener(OpenHowToPlay);
             _creditsButton.onClick.AddListener(OpenCredits);
             _quitButton.onClick.AddListener(Application.Quit);
@@ -203,6 +205,13 @@ namespace Escoba.App
                 _selection.Teams,
                 null,
                 _selection.Names.Take(count).ToArray());
+            SceneManager.LoadScene(SceneNames.Game);
+        }
+
+        private void StartTutorial()
+        {
+            GameSettings settings = AppContext.Settings;
+            AppContext.PendingMatch = MatchConfig.Tutorial(settings.Presets[settings.DefaultPresetIndex]);
             SceneManager.LoadScene(SceneNames.Game);
         }
 
