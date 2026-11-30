@@ -85,6 +85,7 @@ Estado: **M0–M4 completados, versión 0.4.0; siguiente M5** · Última actuali
 - [ ] Créditos (necesarios si la música es CC-BY)
 - [x] "Cómo se juega" (10 páginas con ejemplos) y Créditos/Autoría (2026-11-25)
 - [x] Tutorial guiado interactivo: partida con reparto fijo y jugada obligada en 6 pasos (2026-11-30)
+- [x] Versión **0.6.0** con el tutorial guiado (2026-11-30)
 - [ ] Builds Windows, Android, iOS, WebGL y optimización
 - [ ] Sustitución por la baraja española propia
 

@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+Tutorial guiado interactivo (M5).
+
 ### Added — M5: tutorial guiado
 - **Tutorial guiado** (botón «Tutorial» en el menú; gallego «Titorial», término confirmado en el DRAG): partida real 1 contra 1 con cartas fijas y jugada obligada en cada paso (captura simple, combinación de tres cartas, captura obligatoria y escoba). Cuadro de mensajes a la izquierda de la mesa, cartas resaltadas, aviso al tocar una carta no permitida y botón para salir. La IA rival hace jugadas fijas y, al terminar, se vuelve al menú.
 - Core: `ScriptedDeal` y `GameEngine.CreateScripted` (primera ronda con reparto fijo; sigue siendo determinista).
