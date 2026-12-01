@@ -56,6 +56,9 @@ namespace Escoba.Tests.EditMode
                 Assert.That(received.All(e => e.IsPrivateTo == -1 || e.IsPrivateTo == seat), Is.True,
                     "El asiento " + seat + " ha recibido un evento privado de otro asiento.");
                 Assert.That(received.OfType<HandDealtEvent>().All(h => h.Seat == seat), Is.True);
+                Assert.That(received.OfType<HiddenHandDealtEvent>().All(h => h.Seat != seat && h.Count == 3), Is.True,
+                    "Las manos ajenas llegan solo como recuento.");
+                Assert.That(received.OfType<HiddenHandDealtEvent>().Select(h => h.Seat).Distinct().Count(), Is.EqualTo(players - 1));
                 Assert.That(match.Views[seat].All(v => v.Seat == seat), Is.True);
             }
         }

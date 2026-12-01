@@ -8,7 +8,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - **Photon Fusion 2.1.4** importado (`Assets/Photon`). El App ID no se sube al repositorio; CI lo inyecta con el secret `PHOTON_APP_ID` (acción `.github/actions/photon-settings`, ver `docs/CI.md` §5).
 - **Capa de red en `Escoba.Net`** (C# puro, independiente de Photon): `INetworkTransport`, `LocalNetwork`, serialización binaria (`NetCodec`), `HostSession`, `ClientSession` y `RemoteController`. El host valida las jugadas remotas y a cada cliente solo le envía los eventos y la vista que su asiento puede ver.
 - Core: `PlayerView`, `RoundScore` y `SideRoundScore` se pueden reconstruir desde la red (`InternalsVisibleTo("Escoba.Net")`).
-- Tests: `NetProtocolTests` y `OnlineMatchTests` (37). Total: 253 EditMode + 13 PlayMode.
+- **Partida online en la escena de juego**: `GameController` funciona como host (asientos remotos con `RemoteController`, jugadas publicadas a los clientes) o como cliente sin motor (`RunOnlineClient`: pinta los eventos del host y envía las jugadas de su asiento). Nuevos `OnlineLink`, `SeatType.Remote` y `MatchConfig.OnlineHost/OnlineClient`.
+- Core: `HiddenHandDealtEvent` (a los demás jugadores solo les llega cuántas cartas se reparten).
+- Tests: `NetProtocolTests` y `OnlineMatchTests` (38) y `OnlineGamePlayTests` (4, PlayMode con red en memoria). Total: 254 EditMode + 17 PlayMode.
 
 ## [0.6.0] - 2026-11-30
 Tutorial guiado interactivo (M5).

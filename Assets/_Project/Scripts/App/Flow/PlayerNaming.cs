@@ -24,7 +24,7 @@ namespace Escoba.App
             int humans = 0;
             foreach (SeatType seat in seats)
             {
-                if (seat == SeatType.Human)
+                if (seat != SeatType.Bot)
                 {
                     humans++;
                 }
@@ -33,7 +33,7 @@ namespace Escoba.App
             var names = new string[seats.Count];
             for (int i = 0; i < seats.Count; i++)
             {
-                if (seats[i] == SeatType.Human)
+                if (seats[i] != SeatType.Bot)
                 {
                     string custom = customNames != null && i < customNames.Count ? PlayerNameRules.Sanitize(customNames[i]) : null;
                     names[i] = custom ?? DefaultHumanName(i, humans);

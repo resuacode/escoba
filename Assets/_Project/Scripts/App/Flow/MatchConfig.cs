@@ -13,7 +13,8 @@ namespace Escoba.App
     public sealed class MatchConfig
     {
         public MatchConfig(RulesPreset preset, BotDifficulty difficulty, IReadOnlyList<SeatType> seats, bool teams = false,
-            ulong? seed = null, IReadOnlyList<string> playerNames = null, bool isTutorial = false)
+            ulong? seed = null, IReadOnlyList<string> playerNames = null, bool isTutorial = false,
+            OnlineLink online = null)
         {
             if (seats == null || seats.Count < 2 || seats.Count > 4)
             {
@@ -31,6 +32,7 @@ namespace Escoba.App
             Teams = teams;
             Seed = seed;
             IsTutorial = isTutorial;
+            Online = online;
             PlayerNames = Enumerable.Range(0, seats.Count)
                 .Select(i => playerNames != null && i < playerNames.Count ? PlayerNameRules.Sanitize(playerNames[i]) : null)
                 .ToArray();
@@ -56,6 +58,15 @@ namespace Escoba.App
 
         /// <summary>Partida del tutorial guiado (reparto fijo y jugadas de la IA predefinidas).</summary>
         public bool IsTutorial { get; }
+
+        /// <summary>Conexión de la partida online (null si es una partida local).</summary>
+        public OnlineLink Online { get; }
+
+        /// <summary>Partida online.</summary>
+        public bool IsOnline => Online != null;
+
+        /// <summary>Partida online en la que este dispositivo solo pinta lo que le manda el host.</summary>
+        public bool IsOnlineClient => Online != null && !Online.IsHost;
 
         /// <summary>Número de jugadores.</summary>
         public int PlayerCount => Seats.Count;
@@ -83,6 +94,44 @@ namespace Escoba.App
             new MatchConfig(preset, BotDifficulty.Easy, new[] { SeatType.Human, SeatType.Bot }, false, TutorialScript.Seed, null, true);
 
         /// <summary>Misma configuración con otra semilla (null = aleatoria), para la revancha.</summary>
-        public MatchConfig WithSeed(ulong? seed) => new MatchConfig(Preset, Difficulty, Seats, Teams, seed, PlayerNames, IsTutorial);
+        /// <summary>
+        /// Partida online en el host: el asiento <paramref name="localSeat"/> es de este dispositivo,
+        /// los asientos de <paramref name="link"/> son remotos y el resto, bots.
+        /// </summary>
+        public static MatchConfig OnlineHost(RulesPreset preset, BotDifficulty difficulty, int playerCount, bool teams,
+            int localSeat, OnlineLink link, ulong? seed = null)
+        {
+            var seats = new SeatType[playerCount];
+            for (int i = 0; i < playerCount; i++)
+            {
+                seats[i] = SeatType.Bot;
+            }
+
+            foreach (int seat in link.RemoteSeats.Values)
+            {
+                seats[seat] = SeatType.Remote;
+            }
+
+            seats[localSeat] = SeatType.Human;
+            return new MatchConfig(preset, difficulty, seats, teams, seed, null, false, link);
+        }
+
+        /// <summary>
+        /// Partida online en un cliente: sin preset (las reglas llegan del host). Este dispositivo
+        /// ocupa <paramref name="localSeat"/> y todos los demás asientos se muestran como remotos.
+        /// </summary>
+        public static MatchConfig OnlineClient(int playerCount, bool teams, int localSeat, OnlineLink link)
+        {
+            var seats = new SeatType[playerCount];
+            for (int i = 0; i < playerCount; i++)
+            {
+                seats[i] = SeatType.Remote;
+            }
+
+            seats[localSeat] = SeatType.Human;
+            return new MatchConfig(null, BotDifficulty.Easy, seats, teams, null, null, false, link);
+        }
+
+        public MatchConfig WithSeed(ulong? seed) => new MatchConfig(Preset, Difficulty, Seats, Teams, seed, PlayerNames, IsTutorial, Online);
     }
 }

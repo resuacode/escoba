@@ -30,6 +30,7 @@ namespace Escoba.Net
         private const int EvTableAwarded = 8;
         private const int EvRoundScored = 9;
         private const int EvGameOver = 10;
+        private const int EvHiddenHandDealt = 11;
 
         // ---- Mensajes ----
 
@@ -223,6 +224,11 @@ namespace Escoba.Net
                     w.WriteSmall(hand.Seat);
                     WriteCards(w, hand.Cards);
                     break;
+                case HiddenHandDealtEvent hidden:
+                    w.WriteByte(EvHiddenHandDealt);
+                    w.WriteSmall(hidden.Seat);
+                    w.WriteByte(hidden.Count);
+                    break;
                 case TableDealtEvent table:
                     w.WriteByte(EvTableDealt);
                     WriteCards(w, table.Cards);
@@ -281,6 +287,12 @@ namespace Escoba.Net
                 {
                     int seat = r.ReadSmall();
                     return new HandDealtEvent(seat, ReadCards(r));
+                }
+
+                case EvHiddenHandDealt:
+                {
+                    int seat = r.ReadSmall();
+                    return new HiddenHandDealtEvent(seat, r.ReadByte());
                 }
 
                 case EvTableDealt:

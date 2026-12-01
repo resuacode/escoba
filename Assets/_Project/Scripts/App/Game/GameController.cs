@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Escoba.AI;
 using Escoba.Core;
+using Escoba.Net;
 using Escoba.Presentation;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -15,6 +16,9 @@ namespace Escoba.App
     /// asiento (humano local o IA), pide jugadas por turnos, las valida y aplica en el motor y
     /// entrega los eventos a la mesa. Con varios humanos (hot-seat) muestra la pantalla de pase
     /// antes de cada turno humano y oculta la mano entre turnos.
+    /// En partidas online, el host usa este mismo bucle (los asientos remotos son <see cref="RemoteController"/>
+    /// y cada jugada se publica a los clientes) y el cliente ejecuta <see cref="RunOnlineClient"/>: no tiene
+    /// motor, pinta los eventos que le manda el host y envía las jugadas de su jugador.
     /// </summary>
     public sealed class GameController : MonoBehaviour
     {
@@ -43,9 +47,21 @@ namespace Escoba.App
         private bool _hotSeat;
         private int _localSeat;
         private string _lastPlay;
+        private HostSession _host;
+        private ClientSession _client;
+        private IPlayerController _clientController;
+        private readonly Queue<(IReadOnlyList<GameEvent> Events, PlayerView View)> _clientUpdates =
+            new Queue<(IReadOnlyList<GameEvent>, PlayerView)>();
+        private PlayerView _clientView;
 
         /// <summary>Estado de la partida en curso (solo lectura, para tests y depuración).</summary>
         public GameState State => _engine?.State;
+
+        /// <summary>La partida ha terminado y se ha mostrado el resultado (para tests).</summary>
+        public bool IsGameOver { get; private set; }
+
+        /// <summary>Última vista procesada por un cliente online (null en partidas locales y en el host).</summary>
+        public PlayerView ClientView => _clientView;
 
         /// <summary>Semilla de la partida (para reproducir errores).</summary>
         public ulong Seed { get; private set; }
@@ -86,19 +102,25 @@ namespace Escoba.App
             Seed = _config.Seed ?? (ulong)DateTime.UtcNow.Ticks;
             Debug.Log($"[Escoba] Nueva partida ({_config.PlayerCount} jugadores, parejas: {_config.Teams}, humanos: {_config.HumanCount}). Semilla: {Seed}");
 
-            RulesConfig rules = _config.Preset.ToRulesConfig(_config.PlayerCount, _config.Teams);
-            _engine = _config.IsTutorial
-                ? GameEngine.CreateScripted(rules, Seed, TutorialScript.Deal())
-                : new GameEngine(rules, Seed);
+            bool onlineClient = _config.IsOnlineClient;
+            RulesConfig rules = null;
             _pacingRng = new Pcg32Random(Seed, BotRandomStream + 1);
-
             _controllers = new IPlayerController[_config.PlayerCount];
+            if (!onlineClient)
+            {
+                rules = _config.Preset.ToRulesConfig(_config.PlayerCount, _config.Teams);
+                _engine = _config.IsTutorial
+                    ? GameEngine.CreateScripted(rules, Seed, TutorialScript.Deal())
+                    : new GameEngine(rules, Seed);
+                if (_config.IsOnline)
+                {
+                    _host = new HostSession(_engine, _config.Online.Transport);
+                }
+            }
+
             for (int seat = 0; seat < _controllers.Length; seat++)
             {
-                bool isBot = _autoPlayAllSeats || _config.Seats[seat] == SeatType.Bot;
-                _controllers[seat] = isBot
-                    ? new AIController(BotFactory.Create(_config.Difficulty), new Pcg32Random(Seed, BotRandomStream + (ulong)seat + 2))
-                    : (IPlayerController)new HumanLocalController(_table);
+                _controllers[seat] = CreateController(seat);
             }
 
             _seatNames = PlayerNaming.SeatNames(_config.Seats, _config.PlayerNames);
@@ -123,6 +145,18 @@ namespace Escoba.App
                 AppContext.Audio.PlayGameMusic();
             }
 
+            if (onlineClient)
+            {
+                // Las reglas y el asiento llegan del host: la mesa se inicializa con la primera actualización.
+                _clientController = _controllers[_localSeat];
+                _client = new ClientSession(_config.Online.Transport, _config.Online.HostPeerId);
+                _client.UpdateReceived += OnClientUpdate;
+                _client.CommandRejected += OnClientCommandRejected;
+                _tutorialPanel.Hide();
+                StartCoroutine(RunOnlineClient());
+                return;
+            }
+
             _table.Initialize(settings.CardSkin, rules, _seatNames, _localSeat, !_hotSeat);
             _table.UpdateScores(_scoreboardNames, Scores());
             if (_config.IsTutorial)
@@ -137,8 +171,42 @@ namespace Escoba.App
             StartCoroutine(RunGame());
         }
 
+        private IPlayerController CreateController(int seat)
+        {
+            SeatType type = _config.Seats[seat];
+            if (type == SeatType.Remote)
+            {
+                // En el cliente solo se controla el asiento propio; en el host, cada par remoto tiene el suyo.
+                return _config.IsOnlineClient ? null : _host.AddRemote(PeerOfSeat(seat), seat);
+            }
+
+            bool isBot = _autoPlayAllSeats || type == SeatType.Bot;
+            return isBot
+                ? new AIController(BotFactory.Create(_config.Difficulty), new Pcg32Random(Seed, BotRandomStream + (ulong)seat + 2))
+                : (IPlayerController)new HumanLocalController(_table);
+        }
+
+        private int PeerOfSeat(int seat)
+        {
+            foreach (KeyValuePair<int, int> entry in _config.Online.RemoteSeats)
+            {
+                if (entry.Value == seat)
+                {
+                    return entry.Key;
+                }
+            }
+
+            throw new InvalidOperationException("El asiento remoto " + seat + " no tiene un par asignado.");
+        }
+
         private void OnDestroy()
         {
+            if (_client != null)
+            {
+                _client.UpdateReceived -= OnClientUpdate;
+                _client.CommandRejected -= OnClientCommandRejected;
+            }
+
             if (_table != null && _tutorialPanel != null)
             {
                 _table.GuideBlocked -= _tutorialPanel.ShowBlockedNotice;
@@ -156,28 +224,32 @@ namespace Escoba.App
 
             foreach (IPlayerController controller in _controllers)
             {
-                controller.CancelRequest();
+                controller?.CancelRequest();
             }
         }
 
         private IEnumerator RunGame()
         {
-            yield return PlayEvents(_engine.StartGame());
+            IReadOnlyList<GameEvent> startEvents = _engine.StartGame();
+            _host?.Publish(startEvents);
+            yield return PlayEvents(startEvents);
 
             while (true)
             {
                 GameState state = _engine.State;
                 if (state.Phase == GamePhase.GameOver)
                 {
-                    ShowGameOver();
+                    ShowGameOver(_engine.GetView(_localSeat));
                     yield break;
                 }
 
                 if (state.Phase == GamePhase.RoundOver)
                 {
-                    yield return ShowRoundSummary();
+                    yield return ShowRoundSummary(_engine.GetView(_localSeat));
                     _lastPlay = null;
-                    yield return PlayEvents(_engine.Apply(new StartNextRoundCommand(_localSeat)));
+                    IReadOnlyList<GameEvent> nextRound = _engine.Apply(new StartNextRoundCommand(_localSeat));
+                    _host?.Publish(nextRound);
+                    yield return PlayEvents(nextRound);
                     continue;
                 }
 
@@ -186,6 +258,10 @@ namespace Escoba.App
                 if (controller.IsLocalHuman && _hotSeat)
                 {
                     yield return PassDeviceTo(seat);
+                }
+                else if (_config.Seats[seat] == SeatType.Remote)
+                {
+                    _table.ShowThinking(seat); // Un humano remoto decide a su ritmo: sin retardo artificial.
                 }
                 else if (!controller.IsLocalHuman)
                 {
@@ -217,6 +293,7 @@ namespace Escoba.App
                 }
 
                 IReadOnlyList<GameEvent> events = _engine.Apply(command);
+                _host?.Publish(events); // Los clientes animan a la vez que el host.
                 _lastPlay = DescribePlay(events) ?? _lastPlay;
                 yield return PlayEvents(events);
             }
@@ -240,6 +317,7 @@ namespace Escoba.App
             _table.UpdateScores(_scoreboardNames, Scores());
 
             string inconsistency = _table.FindInconsistency(_engine.GetView(_table.ViewerSeat));
+
             if (inconsistency != null)
             {
                 Debug.LogError($"[Escoba] La mesa no coincide con el motor: {inconsistency} (semilla {Seed})");
@@ -265,59 +343,133 @@ namespace Escoba.App
             return null;
         }
 
-        private IEnumerator ShowRoundSummary()
+        private IEnumerator ShowRoundSummary(PlayerView view)
         {
             if (_autoPlayAllSeats)
             {
                 yield break;
             }
 
-            GameState state = _engine.State;
             bool next = false;
-            int[] columnSides = SideOrder();
+            int[] columnSides = SideOrder(view);
             _roundSummary.Speed = _table.Speed;
-            _roundSummary.Show(state.RoundNumber, state.LastRoundScore, Scores(), columnSides,
-                columnSides.Select(s => _sideNames[s]).ToArray(), state.Rules, () => next = true);
+            _roundSummary.Show(view.RoundNumber, view.LastRoundScore, Scores(view), columnSides,
+                columnSides.Select(s => _sideNames[s]).ToArray(), view.Rules, () => next = true);
             yield return new WaitUntil(() => next);
         }
 
-        private void ShowGameOver()
+        private void ShowGameOver(PlayerView view)
         {
-            GameState state = _engine.State;
-            int[] order = SideOrder();
-            int[] scores = Scores();
+            IsGameOver = true;
+            int[] order = SideOrder(view);
+            int[] scores = Scores(view);
             bool singleHuman = !_autoPlayAllSeats && _config.HumanCount == 1;
-            bool localWon = singleHuman && state.WinnerSide == state.SideOfSeat(_localSeat);
-            string winner = _sideNames[state.WinnerSide];
+            bool localWon = singleHuman && view.WinnerSide == view.Rules.SideOfSeat(_localSeat);
+            string winner = _sideNames[view.WinnerSide];
             Sounds.Play(SoundCue.GameOver);
             string title = localWon
                 ? Localization.Get(_config.Teams ? "gameover.team_you_win" : "gameover.you_win")
                 : Localization.Get("gameover.winner", winner);
             // Confeti si gana un humano (contra la IA, solo si ganas tú o tu pareja).
             bool humanWon = !_autoPlayAllSeats && Enumerable.Range(0, _config.PlayerCount)
-                .Any(seat => _config.Seats[seat] == SeatType.Human && state.SideOfSeat(seat) == state.WinnerSide);
+                .Any(seat => _config.Seats[seat] == SeatType.Human && view.Rules.SideOfSeat(seat) == view.WinnerSide);
             _gameOver.Show(
                 title,
                 order.Select(s => _sideNames[s]).ToArray(),
                 order.Select(s => scores[s]).ToArray(),
-                Rematch,
+                _config.IsOnline ? (Action)GoToMenu : Rematch, // Sin lobby de revancha todavía: online vuelve al menú.
                 GoToMenu,
                 humanWon);
         }
 
         /// <summary>Bandos en orden de columna: con un solo humano, el suyo primero.</summary>
-        private int[] SideOrder()
+        private int[] SideOrder(PlayerView view)
         {
-            GameState state = _engine.State;
-            int localSide = state.SideOfSeat(_localSeat);
+            int localSide = view.Rules.SideOfSeat(_localSeat);
             bool singleHuman = _config.HumanCount == 1;
-            return Enumerable.Range(0, state.SideCount)
+            return Enumerable.Range(0, view.Rules.SideCount)
                 .OrderBy(s => singleHuman && s == localSide ? 0 : 1)
                 .ThenBy(s => s)
                 .ToArray();
         }
 
         private int[] Scores() => Enumerable.Range(0, _engine.State.SideCount).Select(s => _engine.State.GetSide(s).Score).ToArray();
+
+        private static int[] Scores(PlayerView view) => view.Sides.Select(s => s.Score).ToArray();
+
+        private void OnClientUpdate(IReadOnlyList<GameEvent> events, PlayerView view)
+        {
+            _clientUpdates.Enqueue((events, view));
+        }
+
+        private void OnClientCommandRejected(CommandError error)
+        {
+            Debug.LogWarning($"[Escoba] El host ha rechazado la jugada: {error}");
+            // Se vuelve a pedir la jugada si seguimos en nuestro turno y no ha llegado nada nuevo.
+            if (_clientView != null && _clientView.IsMyTurn && _clientUpdates.Count == 0)
+            {
+                _clientController.RequestCommand(_clientView, _client.SendCommand);
+            }
+        }
+
+        /// <summary>
+        /// Bucle del cliente online: procesa en orden las actualizaciones del host (animar los eventos,
+        /// marcador, resumen de ronda o fin de partida) y, si es su turno, pide la jugada a su jugador.
+        /// Las actualizaciones que lleguen mientras se anima o se muestra el resumen esperan en la cola.
+        /// </summary>
+        private IEnumerator RunOnlineClient()
+        {
+            bool tableReady = false;
+            while (true)
+            {
+                yield return new WaitUntil(() => _clientUpdates.Count > 0);
+                (IReadOnlyList<GameEvent> events, PlayerView view) = _clientUpdates.Dequeue();
+
+                if (!tableReady)
+                {
+                    _localSeat = view.Seat;
+                    _table.Initialize(AppContext.Settings.CardSkin, view.Rules, _seatNames, view.Seat, true);
+                    if (events.Count == 0)
+                    {
+                        _table.SetViewer(view, true); // Reconexión: la mesa se reconstruye desde la vista.
+                    }
+
+                    tableReady = true;
+                }
+
+                foreach (GameEvent gameEvent in events)
+                {
+                    yield return _table.Play(gameEvent);
+                }
+
+                _clientView = view;
+                _table.UpdateScores(_scoreboardNames, Scores(view));
+                string inconsistency = _table.FindInconsistency(view);
+                if (inconsistency != null)
+                {
+                    Debug.LogError($"[Escoba] La mesa no coincide con el host: {inconsistency}");
+                }
+
+                if (view.Phase == GamePhase.GameOver)
+                {
+                    ShowGameOver(view);
+                    yield break;
+                }
+
+                if (view.Phase == GamePhase.RoundOver)
+                {
+                    yield return ShowRoundSummary(view);
+                }
+                else if (view.IsMyTurn)
+                {
+                    _clientController.RequestCommand(view, _client.SendCommand);
+                }
+                else
+                {
+                    _table.ShowThinking(view.CurrentSeat);
+                }
+            }
+        }
 
         private float ThinkSeconds()
         {

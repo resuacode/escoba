@@ -216,7 +216,10 @@ namespace Escoba.Presentation
                     RefreshSeatPanels();
                     break;
                 case HandDealtEvent e:
-                    yield return DealHand(e);
+                    yield return DealHand(e.Seat, e.Cards, e.Cards.Count);
+                    break;
+                case HiddenHandDealtEvent e:
+                    yield return DealHand(e.Seat, null, e.Count);
                     break;
                 case TableDealtEvent e:
                     yield return DealTable(e.Cards);
@@ -513,15 +516,15 @@ namespace Escoba.Presentation
             return back;
         }
 
-        private IEnumerator DealHand(HandDealtEvent e)
+        private IEnumerator DealHand(int seat, IReadOnlyList<Card> cards, int count)
         {
             Vector2 deck = LayerPosition(_deckAnchor);
-            _deckCount -= e.Cards.Count;
+            _deckCount -= count;
             _hud.SetDeckCount(_deckCount);
 
-            if (e.Seat == _viewer)
+            if (seat == _viewer && cards != null)
             {
-                foreach (Card card in e.Cards)
+                foreach (Card card in cards)
                 {
                     ShowFace(card, deck, _revealViewerHand);
                     _viewerHand.Add(card);
@@ -530,15 +533,15 @@ namespace Escoba.Presentation
             else
             {
                 // Las cartas de otros asientos no se leen: solo cuántas son.
-                for (int i = 0; i < e.Cards.Count; i++)
+                for (int i = 0; i < count; i++)
                 {
-                    _backs[e.Seat].Add(CreateBack(deck));
+                    _backs[seat].Add(CreateBack(deck));
                 }
             }
 
-            LayoutSeat(e.Seat, true, DealTime);
-            PlayDealSounds(e.Cards.Count);
-            yield return Wait(MoveTime + (DealTime * e.Cards.Count));
+            LayoutSeat(seat, true, DealTime);
+            PlayDealSounds(count);
+            yield return Wait(MoveTime + (DealTime * count));
         }
 
         private IEnumerator DealTable(IReadOnlyList<Card> cards)

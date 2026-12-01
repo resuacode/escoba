@@ -93,7 +93,7 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso** 
 - [x] Instalar Fusion 2.1.4, crear App ID (plan gratuito: 100 CCU, una app) y revisar límites: RPC de 512 bytes por defecto (2026-12-02)
 - [x] App ID fuera del repo (`.gitignore`) e inyectado en CI con el secret `PHOTON_APP_ID` (`docs/CI.md` §5)
 - [x] Capa de red sin Photon en `Escoba.Net`: protocolo binario, `HostSession`, `ClientSession`, `RemoteController`, red en memoria; 37 tests (partidas de 2-4 jugadores idénticas a las locales, sin filtrar información oculta, jugadas ilegales rechazadas, abandono) (2026-12-02)
-- [ ] Modo cliente en `GameController` (mesa sin motor local) y host con `RemoteController`
+- [x] Modo cliente en `GameController` (mesa sin motor local) y host con `RemoteController`; 4 tests PlayMode con red en memoria (host 2-3 jugadores, cliente 2 y 4) (2026-12-02)
 - [ ] `Escoba.Net.Photon`: transporte sobre Fusion, salas por código, partida rápida
 - [ ] Reconexión, abandono (bot Medio tras 30 s) y reinicio de ronda si cae el Master Client
 - [ ] Menús online y textos es/gl/en

@@ -88,10 +88,16 @@ namespace Escoba.Net
                 var visible = new List<GameEvent>(events.Count);
                 for (int i = 0; i < events.Count; i++)
                 {
-                    int privateTo = events[i].IsPrivateTo;
+                    GameEvent e = events[i];
+                    int privateTo = e.IsPrivateTo;
                     if (privateTo < 0 || privateTo == seat)
                     {
-                        visible.Add(events[i]);
+                        visible.Add(e);
+                    }
+                    else if (e is HandDealtEvent dealt)
+                    {
+                        // Los demás no ven las cartas, pero sí que se reparten (cuántas): la mesa las anima.
+                        visible.Add(new HiddenHandDealtEvent(dealt.Seat, dealt.Cards.Count));
                     }
                 }
 

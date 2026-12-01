@@ -113,6 +113,19 @@ namespace Escoba.Tests.EditMode
         }
 
         [Test]
+        public void Codec_HiddenHandDealtEvent_RoundTripsWithoutCards()
+        {
+            var view = new GameEngine(Rules(), 1).GetView(0);
+            byte[] data = NetCodec.Serialize(new UpdateMessage(new GameEvent[] { new HiddenHandDealtEvent(1, 3) }, view));
+
+            var decoded = (UpdateMessage)NetCodec.Deserialize(data);
+
+            var e = (HiddenHandDealtEvent)decoded.Events[0];
+            Assert.That(e.Seat, Is.EqualTo(1));
+            Assert.That(e.Count, Is.EqualTo(3));
+        }
+
+        [Test]
         public void Deserialize_EveryTruncationOfAValidMessage_ThrowsProtocolException()
         {
             var engine = new GameEngine(Rules(), 3);
