@@ -153,3 +153,6 @@ crashlytics-build.properties
 # Firma de Android: el keystore nunca se sube (va en GitHub Secrets; ver docs/CI.md)
 *.keystore
 *.jks
+
+# Photon: el App ID de Fusion no se sube al repositorio (se inyecta en las builds de CI)
+Assets/Photon/Fusion/Resources/PhotonAppSettings.asset
