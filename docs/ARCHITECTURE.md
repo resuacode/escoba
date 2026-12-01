@@ -93,6 +93,23 @@ sequenceDiagram
 
 **Escenas generadas por código**: `Escoba.Editor.Build.SceneBuilder` (menú `Escoba/Build/Rebuild All`) crea `Boot`, `MainMenu`, `Game` y `Prefabs/CardView.prefab`, y `DefaultAssetsBuilder` crea presets, `CardSkin_Kenney` y `GameSettings`. Los cambios de maquetación se hacen en el constructor (reproducible y revisable en git), no a mano en la escena.
 
+## Capa de red (M6, en curso)
+Carpeta `Assets/_Project/Scripts/Net/`, namespace `Escoba.Net` (C# puro). Funciona sin Photon: el transporte es una interfaz mínima y Fusion se enchufará debajo.
+
+| Tipo | Responsabilidad |
+|---|---|
+| `INetworkTransport` | Enviar bytes a un par (`Send`), recibir (`MessageReceived`) y avisar de desconexiones. Fiable y ordenado entre dos pares |
+| `LocalNetwork` | Red en memoria para tests: crea pares conectados, entrega con `DeliverAll()` copiando los bytes y mide el mensaje mayor |
+| `NetCodec` + `ByteWriter`/`ByteReader` | Serialización binaria (versión de protocolo 1) de `PlayCardMessage`, `UpdateMessage` (eventos filtrados + `PlayerView`), `SeatAssignedMessage` y `RejectedMessage`. Datos inválidos ⇒ `NetProtocolException`, nunca otra excepción |
+| `HostSession` | Lado autoridad (Master Client): `AddRemote(peer, seat)`, `Publish(events)` envía a cada asiento solo lo que puede ver (`IsPrivateTo`) y su vista; valida con el motor las jugadas remotas (asiento, turno, legalidad) y rechaza las ilegales |
+| `RemoteController` | `IPlayerController` del asiento remoto: el bucle de partida del host lo usa como a cualquier otro. Guarda una jugada adelantada si el cliente responde antes de que el host la pida; `SetFallback` lo sustituye por un bot al abandonar |
+| `ClientSession` | Lado cliente sin motor: recibe asiento, eventos y vista (`UpdateReceived`), envía jugadas, solo acepta mensajes del host |
+
+Decisiones:
+- El host **no** tiene un bucle propio: lo ejecuta el mismo que PvE y hot-seat y llama a `HostSession.Publish` tras cada `Apply`. Las vistas del cliente se comparan con el motor igual que `TablePresenter.FindInconsistency`.
+- Los mensajes caben en el límite por defecto de 512 bytes de un RPC de Fusion 2 (lo comprueba un test en partidas de 4 jugadores).
+- Pendiente (M6): modo cliente en `GameController`, transporte sobre Fusion (`Escoba.Net.Photon`), salas por código y partida rápida, reconexión.
+
 ## Localización (propia, JSON)
 - `Assets/_Project/Localization/<idioma>.json` (`TextAsset`), formato `{ "language", "entries": [{ "key", "value" }] }` leído con `JsonUtility`.
 - `LocalizationService` (Presentation, instanciado en el bootstrap e inyectado): `Get(key, params object[] args)`, `CurrentLanguage`, evento `LanguageChanged`; fallback a español y luego a `[clave]`.

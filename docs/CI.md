@@ -75,6 +75,20 @@ Para crear otro (solo si se perdiera el actual, sabiendo que no podrá actualiza
 
 Identificador de la app: `es.resuacode.escoba` (dominio `resuacode.es` al revés; no cambiarlo tras publicar).
 
+### 5. Photon Fusion: App ID (necesario para el modo online, M6)
+El App ID de Photon **no está en el repositorio**: `Assets/Photon/Fusion/Resources/PhotonAppSettings.asset` está en `.gitignore` (solo se sube su `.meta`). Las builds de CI lo crean a partir de una plantilla (`.github/actions/photon-settings/`) y de un secret. Los tests de CI no lo necesitan.
+1. Copia el App ID desde el [panel de Photon](https://dashboard.photonengine.com) (la aplicación **Fusion 2** llamada `Escoba`).
+2. En GitHub: *Settings → Secrets and variables → Actions → pestaña **Secrets** → New repository secret*:
+   | Secret | Valor |
+   |---|---|
+   | `PHOTON_APP_ID` | El App ID (36 caracteres: `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) |
+3. Nada más: `web-dev.yml` y `release.yml` ejecutan el paso *Configurar Photon (App ID)* antes de compilar. Si falta el secret, las builds avisan (`warning`) pero se generan; el juego funcionará, salvo el modo online. Si el valor no tiene formato de App ID, el paso falla.
+
+Notas:
+- El App ID viaja dentro de las builds de cliente (es inevitable en cualquier juego con Photon): ocultarlo en git solo evita que quede indexado. El riesgo real es que alguien gaste los 100 CCU del plan gratuito.
+- Para jugar online en el editor, pega el App ID en *Tools → Fusion → Realtime Settings* (queda en el asset ignorado por git).
+- Si lo regeneras en el panel de Photon, actualiza el secret y el asset local.
+
 ---
 
 ## Publicar una versión

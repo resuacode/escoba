@@ -50,6 +50,11 @@ jobs:
           restore-keys: |
             Library-WebGL-
 
+      - name: Configurar Photon (App ID)
+        uses: ./.github/actions/photon-settings
+        with:
+          app-id: ${{ secrets.PHOTON_APP_ID }}
+
       - name: Build WebGL
         uses: game-ci/unity-builder@v6
         env:

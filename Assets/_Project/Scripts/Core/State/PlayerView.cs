@@ -44,6 +44,31 @@ namespace Escoba.Core
                 .ToArray();
         }
 
+        /// <summary>Reconstruye una vista recibida por red (deserialización). Solo para la capa de red.</summary>
+        internal PlayerView(
+            int seat, int side, RulesConfig rules, int playerCount, Card[] hand, Card[] table,
+            int[] handCounts, int deckCount, GamePhase phase, int roundNumber, int dealer,
+            int currentSeat, int lastCapturerSeat, int winnerSide, RoundScore lastRoundScore,
+            SideView[] sides)
+        {
+            Seat = seat;
+            Side = side;
+            Rules = rules;
+            PlayerCount = playerCount;
+            Hand = hand;
+            Table = table;
+            HandCounts = handCounts;
+            DeckCount = deckCount;
+            Phase = phase;
+            RoundNumber = roundNumber;
+            Dealer = dealer;
+            CurrentSeat = currentSeat;
+            LastCapturerSeat = lastCapturerSeat;
+            WinnerSide = winnerSide;
+            LastRoundScore = lastRoundScore;
+            Sides = sides;
+        }
+
         /// <summary>Asiento dueño de la vista.</summary>
         public int Seat { get; }
 

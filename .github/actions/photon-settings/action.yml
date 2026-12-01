@@ -1,0 +1,27 @@
+name: Configurar Photon Fusion
+description: >
+  Crea Assets/Photon/Fusion/Resources/PhotonAppSettings.asset con el App ID de Fusion, que no se
+  guarda en el repositorio (está en .gitignore). Debe ejecutarse antes de compilar el juego.
+inputs:
+  app-id:
+    description: App ID de Photon Fusion (secret PHOTON_APP_ID)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Escribir PhotonAppSettings.asset
+      shell: bash
+      env:
+        PHOTON_APP_ID: ${{ inputs.app-id }}
+      run: |
+        if [ -z "$PHOTON_APP_ID" ]; then
+          echo "::warning::Falta el secret PHOTON_APP_ID: la build no podrá conectarse a Photon."
+          exit 0
+        fi
+        if ! [[ "$PHOTON_APP_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+          echo "::error::PHOTON_APP_ID no tiene formato de App ID (36 caracteres hexadecimales y guiones)."
+          exit 1
+        fi
+        target="Assets/Photon/Fusion/Resources/PhotonAppSettings.asset"
+        sed "s/__PHOTON_APP_ID__/${PHOTON_APP_ID}/" "${{ github.action_path }}/PhotonAppSettings.template.asset" > "$target"
+        echo "PhotonAppSettings.asset escrito (App ID enmascarado en el log)."

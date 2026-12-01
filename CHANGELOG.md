@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Unreleased]
 
+### Added — M6: red (base)
+- **Photon Fusion 2.1.4** importado (`Assets/Photon`). El App ID no se sube al repositorio; CI lo inyecta con el secret `PHOTON_APP_ID` (acción `.github/actions/photon-settings`, ver `docs/CI.md` §5).
+- **Capa de red en `Escoba.Net`** (C# puro, independiente de Photon): `INetworkTransport`, `LocalNetwork`, serialización binaria (`NetCodec`), `HostSession`, `ClientSession` y `RemoteController`. El host valida las jugadas remotas y a cada cliente solo le envía los eventos y la vista que su asiento puede ver.
+- Core: `PlayerView`, `RoundScore` y `SideRoundScore` se pueden reconstruir desde la red (`InternalsVisibleTo("Escoba.Net")`).
+- Tests: `NetProtocolTests` y `OnlineMatchTests` (37). Total: 253 EditMode + 13 PlayMode.
+
 ## [0.6.0] - 2026-11-30
 Tutorial guiado interactivo (M5).
 
