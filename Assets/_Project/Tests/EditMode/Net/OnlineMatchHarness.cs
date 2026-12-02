@@ -55,6 +55,9 @@ namespace Escoba.Tests.EditMode
 
         public LocalNetwork Network { get; }
 
+        /// <summary>Jugadas aplicadas por el host, en orden (para la auditoría).</summary>
+        public List<IGameCommand> Applied { get; } = new List<IGameCommand>();
+
         public GameEngine Engine { get; }
 
         public HostSession Host { get; }
@@ -91,7 +94,9 @@ namespace Escoba.Tests.EditMode
             GameState state = Engine.State;
             if (state.Phase == GamePhase.RoundOver)
             {
-                Host.Publish(Engine.Apply(new StartNextRoundCommand(0)));
+                var next = new StartNextRoundCommand(0);
+                Applied.Add(next);
+                Host.Publish(Engine.Apply(next));
                 Network.DeliverAll();
                 return;
             }
@@ -109,6 +114,7 @@ namespace Escoba.Tests.EditMode
                 throw new InvalidOperationException("El asiento " + seat + " no ha respondido.");
             }
 
+            Applied.Add(command);
             Host.Publish(Engine.Apply(command));
             Network.DeliverAll();
         }

@@ -27,6 +27,10 @@ namespace Escoba.Net
         private const int TagAbandoned = 10;
         private const int TagRematch = 11;
         private const int TagRematchStart = 12;
+        private const int TagAuditCommit = 13;
+        private const int TagAuditReveal = 14;
+        private const int CommandPlay = 0;
+        private const int CommandNextRound = 1;
 
         private const int EvRoundStarted = 1;
         private const int EvHandDealt = 2;
@@ -108,6 +112,31 @@ namespace Escoba.Net
                 case ReadyMessage _:
                     w.WriteByte(TagReady);
                     break;
+                case AuditCommitMessage commit:
+                    w.WriteByte(TagAuditCommit);
+                    WriteBytes(w, commit.Commitment);
+                    break;
+                case AuditRevealMessage reveal:
+                    w.WriteByte(TagAuditReveal);
+                    w.WriteInt((int)(uint)(reveal.Seed & 0xFFFFFFFFUL));
+                    w.WriteInt((int)(uint)(reveal.Seed >> 32));
+                    WriteBytes(w, reveal.Salt);
+                    w.WriteInt(reveal.Commands.Count);
+                    foreach (IGameCommand command in reveal.Commands)
+                    {
+                        if (command is PlayCardCommand play)
+                        {
+                            w.WriteByte(CommandPlay);
+                            WriteCommand(w, play);
+                        }
+                        else
+                        {
+                            w.WriteByte(CommandNextRound);
+                            w.WriteSmall(command.Seat);
+                        }
+                    }
+
+                    break;
                 case RematchMessage _:
                     w.WriteByte(TagRematch);
                     break;
@@ -177,6 +206,41 @@ namespace Escoba.Net
                 case TagReady:
                     message = new ReadyMessage();
                     break;
+                case TagAuditCommit:
+                    message = new AuditCommitMessage(ReadBytes(r));
+                    break;
+                case TagAuditReveal:
+                {
+                    ulong seed = (uint)r.ReadInt() | ((ulong)(uint)r.ReadInt() << 32);
+                    byte[] salt = ReadBytes(r);
+                    int count = r.ReadInt();
+                    if (count < 0 || count > 2000 || salt.Length != MatchAuditLog.SaltSize)
+                    {
+                        throw new NetProtocolException("Registro de auditoría no válido.");
+                    }
+
+                    var commands = new List<IGameCommand>(count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        int kind = r.ReadByte();
+                        if (kind == CommandPlay)
+                        {
+                            commands.Add(ReadCommand(r));
+                        }
+                        else if (kind == CommandNextRound)
+                        {
+                            commands.Add(new StartNextRoundCommand(r.ReadSmall()));
+                        }
+                        else
+                        {
+                            throw new NetProtocolException("Jugada de auditoría desconocida.");
+                        }
+                    }
+
+                    message = new AuditRevealMessage(seed, salt, commands);
+                    break;
+                }
+
                 case TagRematch:
                     message = new RematchMessage();
                     break;
@@ -375,7 +439,35 @@ namespace Escoba.Net
             return new PlayCardCommand(seat, cardId, ids);
         }
 
-        // ---- Eventos ----
+        // ---- Bytes y eventos ----
+
+        private static void WriteBytes(ByteWriter w, byte[] bytes)
+        {
+            w.WriteByte(bytes.Length);
+            foreach (byte b in bytes)
+            {
+                w.WriteByte(b);
+            }
+        }
+
+        private static byte[] ReadBytes(ByteReader r)
+        {
+            var bytes = new byte[r.ReadByte()];
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                bytes[i] = (byte)r.ReadByte();
+            }
+
+            return bytes;
+        }
+
+        /// <summary>Serializa un solo evento (para comparar eventos entre sí).</summary>
+        public static byte[] SerializeEvent(GameEvent gameEvent)
+        {
+            var w = new ByteWriter();
+            WriteEvent(w, gameEvent);
+            return w.ToArray();
+        }
 
         private static void WriteEvent(ByteWriter w, GameEvent e)
         {

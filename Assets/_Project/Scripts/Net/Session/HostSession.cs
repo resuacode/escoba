@@ -56,6 +56,21 @@ namespace Escoba.Net
             _transport.PeerDisconnected -= OnPeerDisconnected;
         }
 
+        /// <summary>Envía a los clientes el compromiso con la semilla (antes de repartir).</summary>
+        public void SendCommitment(byte[] commitment) => Broadcast(new AuditCommitMessage(commitment));
+
+        /// <summary>Revela a los clientes la semilla y las jugadas (al terminar la partida) para que la verifiquen.</summary>
+        public void SendReveal(AuditRevealMessage reveal) => Broadcast(reveal);
+
+        private void Broadcast(NetMessage message)
+        {
+            byte[] payload = NetCodec.Serialize(message);
+            foreach (int peer in _seatOfPeer.Keys)
+            {
+                _transport.Send(peer, payload);
+            }
+        }
+
         /// <summary>Avisa a los clientes de que empieza la revancha.</summary>
         public void StartRematch()
         {
@@ -135,22 +150,7 @@ namespace Escoba.Net
             foreach (KeyValuePair<int, int> entry in _peerOfSeat)
             {
                 int seat = entry.Key;
-                var visible = new List<GameEvent>(events.Count);
-                for (int i = 0; i < events.Count; i++)
-                {
-                    GameEvent e = events[i];
-                    int privateTo = e.IsPrivateTo;
-                    if (privateTo < 0 || privateTo == seat)
-                    {
-                        visible.Add(e);
-                    }
-                    else if (e is HandDealtEvent dealt)
-                    {
-                        // Los demás no ven las cartas, pero sí que se reparten (cuántas): la mesa las anima.
-                        visible.Add(new HiddenHandDealtEvent(dealt.Seat, dealt.Cards.Count));
-                    }
-                }
-
+                List<GameEvent> visible = EventFilter.VisibleTo(events, seat);
                 Send(entry.Value, new UpdateMessage(visible, _engine.GetView(seat)));
             }
         }

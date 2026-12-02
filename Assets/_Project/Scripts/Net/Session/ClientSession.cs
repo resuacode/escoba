@@ -14,6 +14,8 @@ namespace Escoba.Net
         private readonly INetworkTransport _transport;
         private readonly int _hostPeerId;
         private bool _interrupted;
+        private readonly List<GameEvent> _received = new List<GameEvent>();
+        private byte[] _commitment;
 
         public ClientSession(INetworkTransport transport, int hostPeerId)
         {
@@ -56,6 +58,9 @@ namespace Escoba.Net
         {
             _transport.Send(_hostPeerId, NetCodec.Serialize(new RematchMessage()));
         }
+
+        /// <summary>El host ha revelado la partida y ya se ha reproducido para comprobarla.</summary>
+        public event Action<AuditResult> AuditCompleted;
 
         /// <summary>Deja de escuchar al transporte (al salir de la partida).</summary>
         public void Detach()
@@ -132,10 +137,21 @@ namespace Escoba.Net
                     break;
                 case UpdateMessage update:
                     LastView = update.View;
+                    _received.AddRange(update.Events);
                     UpdateReceived?.Invoke(update.Events, update.View);
                     break;
                 case RejectedMessage rejected:
                     CommandRejected?.Invoke(rejected.Error);
+                    break;
+                case AuditCommitMessage commit:
+                    _commitment = commit.Commitment;
+                    break;
+                case AuditRevealMessage reveal:
+                    if (LastView != null)
+                    {
+                        AuditCompleted?.Invoke(MatchAuditor.Verify(LastView.Rules, Seat, _commitment, reveal, _received));
+                    }
+
                     break;
                 case RematchStartMessage _:
                     RematchStarted?.Invoke();
