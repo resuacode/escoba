@@ -13,7 +13,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - **Transporte sobre Photon Fusion** (`Escoba.Net.Photon`): `FusionTransport` y `FusionSessionLauncher`. Usa datos fiables dirigidos a un jugador en vez de RPC (sin límite de 512 bytes); el Master Client es el host y se anuncia a los demás. Prueba de integración explícita contra Photon Cloud.
 - **Jugar online (menú)**: el botón «Jugar online» abre un panel para crear una sala (2-4 jugadores, individual o parejas, reglas), unirse con un código de 5 caracteres y esperar en la sala; el anfitrión empieza cuando hay al menos otro jugador y la IA ocupa los asientos libres. Los nombres de los jugadores se ven en la mesa. Textos en es/gl/en.
 - Net: `RoomCode`, `LobbyHost`, `LobbyClient`, mensajes de sala y `ReadyMessage`; el host espera a que todos hayan cargado la partida antes de repartir.
+- **Listado de salas abiertas** en el panel «Jugar online»: hasta 4 salas con el nombre del anfitrión, nº de jugadores, individual o parejas, reglas, plazas ocupadas y un botón «Unirse». Las salas se publican como propiedades de sesión de Photon y se ocultan al empezar la partida (`RoomInfo`, `FusionRoomProperties`, `FusionRoomBrowser`).
 - Tests: `NetProtocolTests` y `OnlineMatchTests` (38) y `OnlineGamePlayTests` (4, PlayMode con red en memoria). `LobbyTests`, `OnlineConfigTests` y `OnlineMenuPlayTests`. Total: 291 EditMode + 20 PlayMode.
+
+### Fixed
+- **Online: «La sala no responde» al unirse con un código.** Fusion no indica quién envía un dato fiable (el jugador del callback es el receptor), así que el cliente se tomaba a sí mismo por el host. Ahora cada mensaje lleva el id del emisor (`SenderFraming`); además el cliente pregunta activamente quién es el host y repite el saludo a la sala hasta recibir respuesta.
 
 ## [0.6.0] - 2026-11-30
 Tutorial guiado interactivo (M5).
