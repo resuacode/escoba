@@ -8,7 +8,7 @@ namespace Escoba.Net
     /// </summary>
     public sealed class RoomInfo
     {
-        public RoomInfo(string code, string hostName, int capacity, int players, bool teams, int presetIndex)
+        public RoomInfo(string code, string hostName, int capacity, int players, bool teams, int presetIndex, bool quick = false)
         {
             Code = code ?? throw new ArgumentNullException(nameof(code));
             HostName = hostName ?? string.Empty;
@@ -16,6 +16,7 @@ namespace Escoba.Net
             Players = players;
             Teams = teams;
             PresetIndex = presetIndex;
+            Quick = quick;
         }
 
         /// <summary>Código de la sala (el que se escribe para unirse).</summary>
@@ -36,10 +37,13 @@ namespace Escoba.Net
         /// <summary>Índice del preset de reglas.</summary>
         public int PresetIndex { get; }
 
+        /// <summary>Sala creada por «Partida rápida»: solo la buscan los demás que pulsan ese botón y empieza sola al llegar el rival.</summary>
+        public bool Quick { get; }
+
         /// <summary>Queda al menos una plaza libre.</summary>
         public bool HasFreeSeat => Players < Capacity;
 
         /// <summary>Copia con otro número de jugadores presentes.</summary>
-        public RoomInfo WithPlayers(int players) => new RoomInfo(Code, HostName, Capacity, players, Teams, PresetIndex);
+        public RoomInfo WithPlayers(int players) => new RoomInfo(Code, HostName, Capacity, players, Teams, PresetIndex, Quick);
     }
 }

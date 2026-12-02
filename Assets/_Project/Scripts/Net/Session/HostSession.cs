@@ -21,6 +21,7 @@ namespace Escoba.Net
         private readonly Dictionary<int, RemoteController> _controllerOfSeat = new Dictionary<int, RemoteController>();
         private readonly Dictionary<int, int> _peerOfSeat = new Dictionary<int, int>();
         private readonly HashSet<int> _ready = new HashSet<int>();
+        private readonly HashSet<int> _rematch = new HashSet<int>();
 
         public HostSession(GameEngine engine, INetworkTransport transport)
         {
@@ -36,11 +37,47 @@ namespace Escoba.Net
         /// </summary>
         public event Action<int> SeatVacated;
 
+        /// <summary>Un jugador remoto quiere la revancha (asiento).</summary>
+        public event Action<int> RematchRequested;
+
         /// <summary>Un jugador remoto ha avisado de que su escena de partida está lista (asiento).</summary>
         public event Action<int> RemoteReady;
 
         /// <summary>Todos los asientos remotos han avisado de que están listos para recibir la partida.</summary>
         public bool AllRemotesReady => _ready.Count == _peerOfSeat.Count;
+
+        /// <summary>Todos los jugadores remotos conectados quieren la revancha (y hay al menos uno).</summary>
+        public bool AllRemotesWantRematch => _seatOfPeer.Count > 0 && _rematch.Count == _seatOfPeer.Count;
+
+        /// <summary>Deja de escuchar al transporte (al salir de la partida o repetirla).</summary>
+        public void Detach()
+        {
+            _transport.MessageReceived -= OnMessageReceived;
+            _transport.PeerDisconnected -= OnPeerDisconnected;
+        }
+
+        /// <summary>Avisa a los clientes de que empieza la revancha.</summary>
+        public void StartRematch()
+        {
+            byte[] notice = NetCodec.Serialize(new RematchStartMessage());
+            foreach (int peer in _seatOfPeer.Keys)
+            {
+                _transport.Send(peer, notice);
+            }
+        }
+
+        /// <summary>
+        /// Echa a un jugador remoto de la partida (inactividad): se le avisa a él y a los demás, y se da el
+        /// asiento por vacante como si se hubiera desconectado.
+        /// </summary>
+        public void Abandon(int seat)
+        {
+            if (_peerOfSeat.TryGetValue(seat, out int peer))
+            {
+                _transport.Send(peer, NetCodec.Serialize(new AbandonedMessage(seat)));
+                OnPeerDisconnected(peer);
+            }
+        }
 
         /// <summary>Indica si el jugador remoto de un asiento ya está listo.</summary>
         public bool IsReady(int seat) => _ready.Contains(seat);
@@ -141,6 +178,16 @@ namespace Escoba.Net
                 return; // Mensajes de la sala de espera: los atiende LobbyHost.
             }
 
+            if (message is RematchMessage)
+            {
+                if (_rematch.Add(seat))
+                {
+                    RematchRequested?.Invoke(seat);
+                }
+
+                return;
+            }
+
             if (message is ReadyMessage)
             {
                 // El cliente repite el aviso hasta recibir su asiento, así que se responde siempre.
@@ -184,6 +231,7 @@ namespace Escoba.Net
             {
                 _seatOfPeer.Remove(peerId);
                 _ready.Remove(seat);
+                _rematch.Remove(seat);
                 byte[] notice = NetCodec.Serialize(new AbandonedMessage(seat));
                 foreach (int other in _seatOfPeer.Keys)
                 {

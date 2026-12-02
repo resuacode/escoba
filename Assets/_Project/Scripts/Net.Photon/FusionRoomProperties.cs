@@ -14,6 +14,7 @@ namespace Escoba.Net.Photon
         private const string TeamsKey = "t";
         private const string PresetKey = "p";
         private const string HostKey = "h";
+        private const string QuickKey = "q";
 
         /// <summary>Propiedades de sesión con los datos de la sala (la sesión las fija al crearse).</summary>
         public static Dictionary<string, SessionProperty> ToProperties(RoomInfo room)
@@ -29,6 +30,7 @@ namespace Escoba.Net.Photon
                 [TeamsKey] = room.Teams ? 1 : 0,
                 [PresetKey] = room.PresetIndex,
                 [HostKey] = room.HostName ?? string.Empty,
+                [QuickKey] = room.Quick ? 1 : 0,
             };
         }
 
@@ -61,7 +63,8 @@ namespace Escoba.Net.Photon
                 host = text;
             }
 
-            return new RoomInfo(code, host, capacity, session.PlayerCount, teams != 0, preset);
+            bool quick = TryInt(session, QuickKey, out int quickValue) && quickValue != 0;
+            return new RoomInfo(code, host, capacity, session.PlayerCount, teams != 0, preset, quick);
         }
 
         private static bool TryInt(SessionInfo session, string key, out int value)

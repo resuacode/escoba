@@ -48,6 +48,15 @@ namespace Escoba.Net
         /// </summary>
         public event Action<MatchInterruption> Interrupted;
 
+        /// <summary>El host anuncia la revancha: hay que volver a cargar la partida.</summary>
+        public event Action RematchStarted;
+
+        /// <summary>Pide la revancha al host (cuando todos la piden, el host la inicia).</summary>
+        public void SendRematchRequest()
+        {
+            _transport.Send(_hostPeerId, NetCodec.Serialize(new RematchMessage()));
+        }
+
         /// <summary>Deja de escuchar al transporte (al salir de la partida).</summary>
         public void Detach()
         {
@@ -127,6 +136,9 @@ namespace Escoba.Net
                     break;
                 case RejectedMessage rejected:
                     CommandRejected?.Invoke(rejected.Error);
+                    break;
+                case RematchStartMessage _:
+                    RematchStarted?.Invoke();
                     break;
                 case AbandonedMessage abandoned:
                     Interrupt(new MatchInterruption(InterruptionReason.PlayerAbandoned, abandoned.Seat));

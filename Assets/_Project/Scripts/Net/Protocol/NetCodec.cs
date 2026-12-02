@@ -25,6 +25,8 @@ namespace Escoba.Net
         private const int TagLobbyRejected = 8;
         private const int TagReady = 9;
         private const int TagAbandoned = 10;
+        private const int TagRematch = 11;
+        private const int TagRematchStart = 12;
 
         private const int EvRoundStarted = 1;
         private const int EvHandDealt = 2;
@@ -106,6 +108,12 @@ namespace Escoba.Net
                 case ReadyMessage _:
                     w.WriteByte(TagReady);
                     break;
+                case RematchMessage _:
+                    w.WriteByte(TagRematch);
+                    break;
+                case RematchStartMessage _:
+                    w.WriteByte(TagRematchStart);
+                    break;
                 case AbandonedMessage abandoned:
                     w.WriteByte(TagAbandoned);
                     w.WriteSmall(abandoned.Seat);
@@ -168,6 +176,12 @@ namespace Escoba.Net
 
                 case TagReady:
                     message = new ReadyMessage();
+                    break;
+                case TagRematch:
+                    message = new RematchMessage();
+                    break;
+                case TagRematchStart:
+                    message = new RematchStartMessage();
                     break;
                 case TagAbandoned:
                 {
