@@ -18,6 +18,7 @@ namespace Escoba.Net.Photon
     {
         private static readonly ReliableKey GameKey = ReliableKey.FromInts(0x45534301, 0, 0, 1);
         private static readonly ReliableKey HostAnnounceKey = ReliableKey.FromInts(0x45534301, 0, 0, 2);
+        private static readonly ReliableKey HostQueryKey = ReliableKey.FromInts(0x45534301, 0, 0, 3);
 
         private readonly NetworkRunner _runner;
         private readonly Dictionary<int, PlayerRef> _players = new Dictionary<int, PlayerRef>();
@@ -32,6 +33,7 @@ namespace Escoba.Net.Photon
             }
 
             RefreshHost();
+            QueryHost();
         }
 
         /// <inheritdoc />
@@ -84,7 +86,29 @@ namespace Escoba.Net.Photon
                 return;
             }
 
-            _runner.SendReliableDataToPlayer(player, GameKey, payload);
+            _runner.SendReliableDataToPlayer(player, GameKey, SenderFraming.Wrap(LocalPeerId, payload));
+        }
+
+        /// <summary>
+        /// Pregunta quién es el host a todos los pares conocidos (el Master Client responde con su anuncio).
+        /// Se llama al conectar y se repite mientras el host siga sin conocerse, por si el primer anuncio
+        /// llegó antes de empezar a escuchar.
+        /// </summary>
+        public void QueryHost()
+        {
+            if (!_runner.IsRunning || _runner.IsSharedModeMasterClient)
+            {
+                return;
+            }
+
+            byte[] query = SenderFraming.Wrap(LocalPeerId, new byte[] { 1 });
+            foreach (KeyValuePair<int, PlayerRef> entry in _players)
+            {
+                if (entry.Key != LocalPeerId)
+                {
+                    _runner.SendReliableDataToPlayer(entry.Value, HostQueryKey, query);
+                }
+            }
         }
 
         /// <summary>Deja de escuchar al runner (al cerrar la partida).</summary>
@@ -107,7 +131,7 @@ namespace Escoba.Net.Photon
             {
                 if (entry.Key != LocalPeerId)
                 {
-                    _runner.SendReliableDataToPlayer(entry.Value, HostAnnounceKey, new byte[] { 1 });
+                    SendAnnounce(entry.Value);
                 }
             }
 
@@ -142,17 +166,36 @@ namespace Escoba.Net.Photon
             RefreshHost(); // Si ahora somos el Master Client, lo anunciamos.
         }
 
+        // OJO: el PlayerRef que Fusion pasa aquí NO es el emisor (es el jugador local), por eso el emisor
+        // viaja dentro del mensaje (SenderFraming).
         public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data)
         {
+            if (!SenderFraming.TryUnwrap(data, out int sender, out byte[] payload) || sender == LocalPeerId)
+            {
+                return;
+            }
+
             if (key.Equals(GameKey))
             {
-                MessageReceived?.Invoke(player.PlayerId, data.ToArray());
+                MessageReceived?.Invoke(sender, payload);
             }
-            else if (key.Equals(HostAnnounceKey) && HostPeerId != player.PlayerId)
+            else if (key.Equals(HostAnnounceKey))
             {
-                HostPeerId = player.PlayerId;
-                HostChanged?.Invoke(HostPeerId);
+                if (HostPeerId != sender)
+                {
+                    HostPeerId = sender;
+                    HostChanged?.Invoke(HostPeerId);
+                }
             }
+            else if (key.Equals(HostQueryKey) && runner.IsSharedModeMasterClient && _players.TryGetValue(sender, out PlayerRef asker))
+            {
+                SendAnnounce(asker);
+            }
+        }
+
+        private void SendAnnounce(PlayerRef target)
+        {
+            _runner.SendReliableDataToPlayer(target, HostAnnounceKey, SenderFraming.Wrap(LocalPeerId, new byte[] { 1 }));
         }
 
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress)
