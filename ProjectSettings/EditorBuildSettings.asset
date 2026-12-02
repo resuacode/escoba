@@ -14,6 +14,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Game.unity
     guid: e6057a15cbda1064ba8b1162e0109e17
+  - enabled: 1
+    path: Assets/_Project/Tests/PlayMode/Scenes/PhotonTest.unity
+    guid: fe98dbd6cc080f74187d70dd2aa60c2d
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

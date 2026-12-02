@@ -10,6 +10,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - Core: `PlayerView`, `RoundScore` y `SideRoundScore` se pueden reconstruir desde la red (`InternalsVisibleTo("Escoba.Net")`).
 - **Partida online en la escena de juego**: `GameController` funciona como host (asientos remotos con `RemoteController`, jugadas publicadas a los clientes) o como cliente sin motor (`RunOnlineClient`: pinta los eventos del host y envía las jugadas de su asiento). Nuevos `OnlineLink`, `SeatType.Remote` y `MatchConfig.OnlineHost/OnlineClient`.
 - Core: `HiddenHandDealtEvent` (a los demás jugadores solo les llega cuántas cartas se reparten).
+- **Transporte sobre Photon Fusion** (`Escoba.Net.Photon`): `FusionTransport` y `FusionSessionLauncher`. Usa datos fiables dirigidos a un jugador en vez de RPC (sin límite de 512 bytes); el Master Client es el host y se anuncia a los demás. Prueba de integración explícita contra Photon Cloud.
 - Tests: `NetProtocolTests` y `OnlineMatchTests` (38) y `OnlineGamePlayTests` (4, PlayMode con red en memoria). Total: 254 EditMode + 17 PlayMode.
 
 ## [0.6.0] - 2026-11-30

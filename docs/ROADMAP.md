@@ -94,6 +94,8 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso** 
 - [x] App ID fuera del repo (`.gitignore`) e inyectado en CI con el secret `PHOTON_APP_ID` (`docs/CI.md` §5)
 - [x] Capa de red sin Photon en `Escoba.Net`: protocolo binario, `HostSession`, `ClientSession`, `RemoteController`, red en memoria; 37 tests (partidas de 2-4 jugadores idénticas a las locales, sin filtrar información oculta, jugadas ilegales rechazadas, abandono) (2026-12-02)
 - [x] Modo cliente en `GameController` (mesa sin motor local) y host con `RemoteController`; 4 tests PlayMode con red en memoria (host 2-3 jugadores, cliente 2 y 4) (2026-12-02)
-- [ ] `Escoba.Net.Photon`: transporte sobre Fusion, salas por código, partida rápida
+- [x] `Escoba.Net.Photon`: `FusionTransport` y `FusionSessionLauncher` (datos fiables dirigidos, Master Client como host); prueba de integración con Photon Cloud: un runner crea la sala y es el host (2026-12-02)
+- [ ] Probar a mano el intercambio de una partida entre dos instancias reales sobre Photon
+- [ ] Salas por código y partida rápida (lobby)
 - [ ] Reconexión, abandono (bot Medio tras 30 s) y reinicio de ronda si cae el Master Client
 - [ ] Menús online y textos es/gl/en
