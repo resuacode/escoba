@@ -27,6 +27,8 @@ namespace Escoba.App
         [SerializeField] private LocalizedText _highContrastLabel;
         [SerializeField] private Button _largeUiButton;
         [SerializeField] private LocalizedText _largeUiLabel;
+        [SerializeField] private Button _hideNamesButton;
+        [SerializeField] private LocalizedText _hideNamesLabel;
         [SerializeField] private GameObject _fullscreenRow;
         [SerializeField] private Button _fullscreenButton;
         [SerializeField] private LocalizedText _fullscreenLabel;
@@ -125,6 +127,7 @@ namespace Escoba.App
 
             _highContrastButton.onClick.AddListener(() => AppContext.User.SetHighContrast(!AppContext.User.HighContrast));
             _largeUiButton.onClick.AddListener(() => AppContext.User.SetLargeUi(!AppContext.User.LargeUi));
+            _hideNamesButton.onClick.AddListener(() => AppContext.User.SetHideOtherNames(!AppContext.User.HideOtherNames));
 
             bool canFullscreen = !Application.isMobilePlatform;
             _fullscreenRow.SetActive(canFullscreen);
@@ -188,6 +191,7 @@ namespace Escoba.App
 
             SetToggle(_highContrastButton, _highContrastLabel, user.HighContrast);
             SetToggle(_largeUiButton, _largeUiLabel, user.LargeUi);
+            SetToggle(_hideNamesButton, _hideNamesLabel, user.HideOtherNames);
             SetToggle(_fullscreenButton, _fullscreenLabel, _fullscreen);
         }
 

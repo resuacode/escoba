@@ -90,6 +90,12 @@ namespace Escoba.Presentation
             }
         }
 
+        /// <summary>Añade una línea pequeña bajo las puntuaciones (verificación de la partida online).</summary>
+        public void AppendNote(string note)
+        {
+            _scores.text += "\n<size=60%>" + note + "</size>";
+        }
+
         /// <summary>Cambia el texto del botón de revancha y lo activa o desactiva (esperando a los demás, imposible…).</summary>
         public void SetRematchState(string label, bool interactable)
         {

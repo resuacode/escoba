@@ -100,6 +100,9 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso** 
 - [x] Partida rápida: se une a una sala rápida abierta o crea una que empieza sola al llegar el rival (2026-12-02)
 - [x] Tiempo por turno online (45 s), bot Medio al agotarse y expulsión tras 2 turnos seguidos sin jugar (2026-12-02)
 - [x] Revancha online con los mismos jugadores (2026-12-02)
+- [x] Verificación de partidas online sin servidor (compromiso de semilla + reproducción en los clientes) para detectar trampas del host (2026-12-02)
+- [x] Nombres: solo letras latinas y cifras, filtro de palabras ofensivas y ajuste para ocultar nombres ajenos (2026-12-02)
+- [ ] Baneos remotos sin backend: identificador estable por dispositivo y lista de baneados en un JSON de GitHub Pages (decisión: sin servidor dedicado ni cuentas)
 - [x] Desconexión: la partida se interrumpe sin ganador y se avisa al resto (`MatchInterruption`, `AbandonedMessage`) (2026-12-02)
 - [ ] Abandono con consecuencias: dar la partida por perdida a quien abandona (ranking/ELO) y, con más de 2 jugadores, sustituirlo por un bot Medio sin efecto en el ELO (`RemoteController.SetFallback` ya existe)
 - [ ] Reconexión y reinicio de ronda si cae el Master Client

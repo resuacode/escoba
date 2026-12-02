@@ -640,6 +640,8 @@ namespace Escoba.Editor.Build
             Button highContrast = ToggleRow(panel, "HighContrast", "settings.high_contrast", labelX, controlX, -547f, controlWidth);
             Button largeUi = ToggleRow(panel, "LargeUi", "settings.large_ui", labelX, controlX, -644f, controlWidth);
 
+            Button hideNames = ToggleRow(panel, "HideNames", "settings.hide_names", labelX, controlX, -838f, controlWidth);
+
             RectTransform fullscreenRow = CreateRect("FullscreenRow", panel);
             Place(fullscreenRow, new Vector2(0.5f, 1f), new Vector2(0f, -741f), new Vector2(1200f, 90f));
             TextMeshProUGUI fullscreenText = CreateText(fullscreenRow, "Label", "settings.fullscreen", 36f, TextAlignmentOptions.Left, TextLight);
@@ -661,6 +663,8 @@ namespace Escoba.Editor.Build
             SetField(settingsPanel, "_musicSlider", music);
             SetField(settingsPanel, "_sfxSlider", sfx);
             SetField(settingsPanel, "_speedButtons", speeds);
+            SetField(settingsPanel, "_hideNamesButton", hideNames);
+            SetField(settingsPanel, "_hideNamesLabel", hideNames.GetComponentInChildren<LocalizedText>());
             SetField(settingsPanel, "_fullscreenRow", fullscreenRow.gameObject);
             SetField(settingsPanel, "_fullscreenButton", fullscreen);
             SetField(settingsPanel, "_fullscreenLabel", fullscreen.GetComponentInChildren<LocalizedText>());

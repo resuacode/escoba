@@ -306,7 +306,8 @@ namespace Escoba.App
                 }
 
                 RoomInfo room = rooms[i];
-                string host = string.IsNullOrEmpty(room.HostName) ? Localization.Get("player.human", 1) : room.HostName;
+                string shownName = PlayerNaming.OtherPlayerName(room.HostName);
+                string host = string.IsNullOrEmpty(shownName) ? Localization.Get("player.human", 1) : shownName;
                 string mode = Localization.Get(room.Teams ? "setup.mode.teams" : "setup.mode.individual");
                 string preset = Localization.Get(settings.Presets[Mathf.Clamp(room.PresetIndex, 0, settings.Presets.Count - 1)].NameKey);
                 _roomRowTexts[i].text = host + "\n" + Localization.Get("online.rooms.detail", room.Capacity, mode, preset, room.Players);
@@ -367,6 +368,20 @@ namespace Escoba.App
             _backButton.interactable = !_busy;
         }
 
+        /// <summary>Nombre del jugador; si el texto escrito no está permitido, avisa y devuelve false.</summary>
+        private bool TryGetPlayerName(out string name)
+        {
+            if (PlayerNameRules.IsOffensive(_nameInput.text))
+            {
+                name = string.Empty;
+                ShowStatus("online.error.bad_name");
+                return false;
+            }
+
+            name = PlayerName();
+            return true;
+        }
+
         private string PlayerName()
         {
             string name = PlayerNameRules.Sanitize(_nameInput.text);
@@ -402,6 +417,11 @@ namespace Escoba.App
         private async Task QuickMatchAsync()
         {
             if (_busy || _quickSearching)
+            {
+                return;
+            }
+
+            if (!TryGetPlayerName(out _))
             {
                 return;
             }
@@ -475,6 +495,11 @@ namespace Escoba.App
                 return;
             }
 
+            if (!TryGetPlayerName(out _))
+            {
+                return;
+            }
+
             SetBusy(true);
             StopBrowsing();
             int generation = ++_generation;
@@ -544,6 +569,11 @@ namespace Escoba.App
             if (code == null)
             {
                 ShowStatus("online.error.bad_code");
+                return;
+            }
+
+            if (!TryGetPlayerName(out _))
+            {
                 return;
             }
 
@@ -693,7 +723,8 @@ namespace Escoba.App
 
                 if (seat < names.Count)
                 {
-                    string name = string.IsNullOrEmpty(names[seat]) ? Localization.Get("player.human", seat + 1) : names[seat];
+                    string shown = seat == mySeat ? names[seat] : PlayerNaming.OtherPlayerName(names[seat]);
+                    string name = string.IsNullOrEmpty(shown) ? Localization.Get("player.human", seat + 1) : shown;
                     string tag = seat == 0 ? " " + Localization.Get("online.host_tag") : string.Empty;
                     if (seat == mySeat)
                     {

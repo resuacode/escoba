@@ -35,6 +35,7 @@ namespace Escoba.App
             Speed = Enum.IsDefined(typeof(AnimationSpeedLevel), speed) ? (AnimationSpeedLevel)speed : AnimationSpeedLevel.Normal;
             HighContrast = _store.GetInt(SettingsKeys.HighContrast, 0) == 1;
             LargeUi = _store.GetInt(SettingsKeys.LargeUi, largeUiDefault ? 1 : 0) == 1;
+            HideOtherNames = _store.GetInt(SettingsKeys.HideOtherNames, 0) == 1;
         }
 
         /// <summary>Se lanza tras cambiar cualquier ajuste.</summary>
@@ -57,6 +58,9 @@ namespace Escoba.App
 
         /// <summary>Interfaz grande: textos y botones de jugada más grandes.</summary>
         public bool LargeUi { get; private set; }
+
+        /// <summary>Muestra «Jugador N» en vez del nombre elegido por los demás jugadores online.</summary>
+        public bool HideOtherNames { get; private set; }
 
         /// <summary>Multiplicador de velocidad de animaciones y esperas.</summary>
         public float SpeedMultiplier => SpeedMultiplierOf(Speed);
@@ -152,6 +156,19 @@ namespace Escoba.App
 
             LargeUi = enabled;
             _store.SetInt(SettingsKeys.LargeUi, enabled ? 1 : 0);
+            Commit();
+        }
+
+        /// <summary>Activa o desactiva ocultar los nombres de los demás jugadores online.</summary>
+        public void SetHideOtherNames(bool enabled)
+        {
+            if (enabled == HideOtherNames)
+            {
+                return;
+            }
+
+            HideOtherNames = enabled;
+            _store.SetInt(SettingsKeys.HideOtherNames, enabled ? 1 : 0);
             Commit();
         }
 

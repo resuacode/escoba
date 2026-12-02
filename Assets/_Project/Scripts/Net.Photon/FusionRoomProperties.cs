@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Escoba.Core;
 using Fusion;
 
 namespace Escoba.Net.Photon
@@ -60,7 +61,7 @@ namespace Escoba.Net.Photon
             string host = string.Empty;
             if (session.Properties.TryGetValue(HostKey, out SessionProperty property) && property.PropertyValue is string text)
             {
-                host = text;
+                host = PlayerNameRules.Sanitize(text) ?? string.Empty; // Viene de red: se limpia y filtra.
             }
 
             bool quick = TryInt(session, QuickKey, out int quickValue) && quickValue != 0;

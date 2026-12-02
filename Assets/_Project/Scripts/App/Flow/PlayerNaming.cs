@@ -18,6 +18,13 @@ namespace Escoba.App
             return humanCount == 1 ? Localization.Get("game.you") : Localization.Get("player.human", seat + 1);
         }
 
+        /// <summary>
+        /// Nombre que se muestra de otro jugador online: el que eligió, salvo que este jugador haya elegido
+        /// ocultar los nombres de los demás (null → se usará el nombre por defecto).
+        /// </summary>
+        public static string OtherPlayerName(string name) =>
+            AppContext.User != null && AppContext.User.HideOtherNames ? null : name;
+
         /// <summary>Nombre de cada asiento.</summary>
         public static string[] SeatNames(IReadOnlyList<SeatType> seats, IReadOnlyList<string> customNames = null)
         {

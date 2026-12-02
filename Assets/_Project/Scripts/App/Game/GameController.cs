@@ -60,6 +60,8 @@ namespace Escoba.App
         private bool _localWantsRematch;
         private bool _rematchBlocked;
         private Coroutine _countdown;
+        private MatchAuditLog _audit;
+        private AuditResult? _auditResult;
 
         /// <summary>Estado de la partida en curso (solo lectura, para tests y depuración).</summary>
         public GameState State => _engine?.State;
@@ -124,6 +126,7 @@ namespace Escoba.App
                     _host = new HostSession(_engine, _config.Online.Transport);
                     _host.SeatVacated += OnSeatVacated;
                     _host.RematchRequested += OnRemoteRematchRequested;
+                    _audit = new MatchAuditLog(Seed, NewAuditSalt());
                 }
             }
 
@@ -132,7 +135,7 @@ namespace Escoba.App
                 _controllers[seat] = CreateController(seat);
             }
 
-            _seatNames = PlayerNaming.SeatNames(_config.Seats, _config.PlayerNames);
+            _seatNames = PlayerNaming.SeatNames(_config.Seats, VisibleNames());
             _sideNames = PlayerNaming.SideNames(_seatNames, _config.Teams);
             _scoreboardNames = _config.Teams
                 ? _sideNames.Select((name, side) => $"{name} <size=65%>({PlayerNaming.TeamMembers(_seatNames, side)})</size>").ToArray()
@@ -168,6 +171,7 @@ namespace Escoba.App
                 _client.CommandRejected += OnClientCommandRejected;
                 _client.Interrupted += OnInterrupted;
                 _client.RematchStarted += OnRematchStarted;
+                _client.AuditCompleted += OnAuditCompleted;
                 _tutorialPanel.Hide();
                 StartCoroutine(SendReadyUntilAnswered());
                 StartCoroutine(RunOnlineClient());
@@ -310,6 +314,7 @@ namespace Escoba.App
                 _client.CommandRejected -= OnClientCommandRejected;
                 _client.Interrupted -= OnInterrupted;
                 _client.RematchStarted -= OnRematchStarted;
+                _client.AuditCompleted -= OnAuditCompleted;
                 _client.Detach();
             }
 
@@ -347,6 +352,7 @@ namespace Escoba.App
                 yield return WaitForRemotePlayers();
             }
 
+            _host?.SendCommitment(_audit.Commitment); // Antes de repartir: la semilla queda fijada.
             IReadOnlyList<GameEvent> startEvents = _engine.StartGame();
             _host?.Publish(startEvents);
             yield return PlayEvents(startEvents);
@@ -356,6 +362,7 @@ namespace Escoba.App
                 GameState state = _engine.State;
                 if (state.Phase == GamePhase.GameOver)
                 {
+                    _host?.SendReveal(_audit.CreateReveal()); // Los clientes reproducen la partida y la verifican.
                     ShowGameOver(_engine.GetView(_localSeat));
                     yield break;
                 }
@@ -364,7 +371,9 @@ namespace Escoba.App
                 {
                     yield return ShowRoundSummary(_engine.GetView(_localSeat));
                     _lastPlay = null;
-                    IReadOnlyList<GameEvent> nextRound = _engine.Apply(new StartNextRoundCommand(_localSeat));
+                    var startNext = new StartNextRoundCommand(_localSeat);
+                    IReadOnlyList<GameEvent> nextRound = _engine.Apply(startNext);
+                    _audit?.Record(startNext);
                     _host?.Publish(nextRound);
                     yield return PlayEvents(nextRound);
                     continue;
@@ -436,10 +445,64 @@ namespace Escoba.App
                 }
 
                 IReadOnlyList<GameEvent> events = _engine.Apply(command);
+                _audit?.Record(command);
                 _host?.Publish(events); // Los clientes animan a la vez que el host.
                 _lastPlay = DescribePlay(events) ?? _lastPlay;
                 yield return PlayEvents(events);
             }
+        }
+
+        /// <summary>Nombres elegidos por los jugadores; los de los jugadores remotos se ocultan si el ajuste lo pide.</summary>
+        private IReadOnlyList<string> VisibleNames()
+        {
+            var names = new string[_config.PlayerNames.Count];
+            for (int seat = 0; seat < names.Length; seat++)
+            {
+                names[seat] = _config.Seats[seat] == SeatType.Remote
+                    ? PlayerNaming.OtherPlayerName(_config.PlayerNames[seat])
+                    : _config.PlayerNames[seat];
+            }
+
+            return names;
+        }
+
+        private static byte[] NewAuditSalt()
+        {
+            var salt = new byte[MatchAuditLog.SaltSize];
+            using (var random = System.Security.Cryptography.RandomNumberGenerator.Create())
+            {
+                random.GetBytes(salt);
+            }
+
+            return salt;
+        }
+
+        private void OnAuditCompleted(AuditResult result)
+        {
+            _auditResult = result;
+            if (!result.IsClean)
+            {
+                Debug.LogWarning($"[Escoba] La verificación de la partida ha fallado: {result.Code}");
+            }
+
+            if (IsGameOver)
+            {
+                ShowAuditNote();
+            }
+        }
+
+        private void ShowAuditNote()
+        {
+            if (!_auditResult.HasValue || _auditResult.Value.Status == AuditStatus.MissingCommitment)
+            {
+                return;
+            }
+
+            AuditResult result = _auditResult.Value;
+            _gameOver.AppendNote(result.IsClean
+                ? Localization.Get("audit.ok")
+                : Localization.Get("audit.failed", result.Code));
+            _auditResult = null; // Ya mostrado.
         }
 
         /// <summary>Jugada de un bot Medio por un jugador que ha agotado su tiempo.</summary>
@@ -624,6 +687,7 @@ namespace Escoba.App
                 _config.IsOnline ? (Action)RequestOnlineRematch : Rematch,
                 GoToMenu,
                 humanWon);
+            ShowAuditNote(); // Si el host ya reveló la partida mientras se animaba el final.
         }
 
         /// <summary>Bandos en orden de columna: con un solo humano, el suyo primero.</summary>

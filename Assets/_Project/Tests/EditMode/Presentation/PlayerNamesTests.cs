@@ -51,7 +51,7 @@ namespace Escoba.Tests.EditMode
         [TestCase("Laura", "Laura")]
         [TestCase("  Ana   María  ", "Ana María")]
         [TestCase("Maximiliano Pérez", "Maximiliano")]
-        [TestCase("<b>Pablo</b>", "bPablo/b")]
+        [TestCase("<b>Pablo</b>", "bPablob")]
         [TestCase("{0} | x", "0 x")]
         [TestCase("   ", null)]
         [TestCase("", null)]
