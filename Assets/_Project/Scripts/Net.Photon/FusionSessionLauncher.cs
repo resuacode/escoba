@@ -16,7 +16,11 @@ namespace Escoba.Net.Photon
         /// <param name="owner">Objeto al que se añade el <see cref="NetworkRunner"/>.</param>
         /// <param name="sessionName">Código de la sala.</param>
         /// <param name="maxPlayers">Número máximo de jugadores de la sala (2-4).</param>
-        public static async Task<FusionSessionResult> StartAsync(GameObject owner, string sessionName, int maxPlayers)
+        /// <param name="advert">
+        /// Datos públicos de la sala para el listado de salas. Solo cuentan para quien crea la sesión; quien
+        /// se une a una existente pasa null.
+        /// </param>
+        public static async Task<FusionSessionResult> StartAsync(GameObject owner, string sessionName, int maxPlayers, RoomInfo advert = null)
         {
             if (owner == null)
             {
@@ -36,6 +40,13 @@ namespace Escoba.Net.Photon
                 SessionName = sessionName,
                 PlayerCount = maxPlayers,
             };
+            if (advert != null)
+            {
+                args.IsVisible = true;
+                args.IsOpen = true;
+                args.SessionProperties = FusionRoomProperties.ToProperties(advert);
+            }
+
             StartGameResult result = await runner.StartGame(args);
 
             if (!result.Ok)

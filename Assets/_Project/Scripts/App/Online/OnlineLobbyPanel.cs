@@ -38,6 +38,14 @@ namespace Escoba.App
         [SerializeField] private Button _joinButton;
         [SerializeField] private Button _backButton;
 
+        [Header("Salas abiertas")]
+        [Tooltip("Filas del listado: contenedor, texto y botón Unirse de cada una (mismo orden).")]
+        [SerializeField] private GameObject[] _roomRows = new GameObject[0];
+        [SerializeField] private TMP_Text[] _roomRowTexts = new TMP_Text[0];
+        [SerializeField] private Button[] _roomRowButtons = new Button[0];
+        [Tooltip("Mensaje cuando no hay salas (buscando, vacío o error).")]
+        [SerializeField] private LocalizedText _roomsMessage;
+
         [Header("Sala")]
         [SerializeField] private GameObject _roomView;
         [SerializeField] private LocalizedText _codeLabel;
@@ -65,6 +73,8 @@ namespace Escoba.App
         private LobbyClient _client;
         private string _code;
         private int _generation;
+        private FusionRoomBrowser _browser;
+        private int _browseGeneration;
 
         /// <summary>Indica si el panel está abierto.</summary>
         public bool IsOpen => gameObject.activeSelf;
@@ -88,6 +98,7 @@ namespace Escoba.App
         /// <summary>Cierra el panel (y la sala, si había una abierta).</summary>
         public void Close()
         {
+            StopBrowsing();
             LeaveRoom();
             gameObject.SetActive(false);
             Action callback = _onClosed;
@@ -119,6 +130,12 @@ namespace Escoba.App
 
             _createButton.onClick.AddListener(() => _ = CreateRoomAsync());
             _joinButton.onClick.AddListener(() => _ = JoinRoomAsync());
+            for (int i = 0; i < _roomRowButtons.Length; i++)
+            {
+                int row = i;
+                _roomRowButtons[i].onClick.AddListener(() => JoinListedRoom(row));
+            }
+
             _backButton.onClick.AddListener(Close);
             _startButton.onClick.AddListener(StartMatch);
             _leaveButton.onClick.AddListener(() =>
@@ -131,6 +148,7 @@ namespace Escoba.App
 
         private void OnDestroy()
         {
+            StopBrowsing();
             if (Localization.Service != null)
             {
                 Localization.Service.LanguageChanged -= OnLanguageChanged;
@@ -142,6 +160,10 @@ namespace Escoba.App
             if (IsOpen && InRoom)
             {
                 RefreshRoom();
+            }
+            else if (IsOpen && _entryView.activeSelf)
+            {
+                RefreshRooms();
             }
         }
 
@@ -176,6 +198,142 @@ namespace Escoba.App
             _roomView.SetActive(false);
             ClearStatus();
             RefreshEntry();
+            StartBrowsing();
+        }
+
+        // ---------------------------------------------------------------- Listado de salas
+
+        private enum RoomsState
+        {
+            Searching,
+            Loaded,
+            Unavailable,
+        }
+
+        private RoomsState _roomsState = RoomsState.Searching;
+
+        private bool _browsing;
+
+        /// <summary>Si se ha quedado sin listado (tras un intento de crear o unirse que falló), lo reanuda.</summary>
+        private void ResumeBrowsing()
+        {
+            if (IsOpen && !InRoom && !_browsing && _entryView.activeSelf)
+            {
+                StartBrowsing();
+            }
+        }
+
+        private void StartBrowsing()
+        {
+            StopBrowsing();
+            _browsing = true;
+            _roomsState = RoomsState.Searching;
+            RefreshRooms();
+            _ = BrowseAsync(_browseGeneration);
+        }
+
+        private void StopBrowsing()
+        {
+            _browsing = false;
+            _browseGeneration++;
+            if (_browser != null)
+            {
+                _browser.Changed -= RefreshRooms;
+                _browser.Close();
+                _browser = null;
+            }
+        }
+
+        private async Task BrowseAsync(int generation)
+        {
+            GameObject owner = new GameObject("PhotonRoomBrowser");
+            try
+            {
+                FusionRoomBrowser browser = await FusionRoomBrowser.OpenAsync(owner);
+                if (generation != _browseGeneration || this == null)
+                {
+                    browser.Close(); // Mientras conectaba se cerró el panel o se entró en una sala.
+                    return;
+                }
+
+                if (browser.Error != null)
+                {
+                    Debug.LogWarning($"[Escoba.Net] Listado de salas no disponible: {browser.Error}");
+                    _roomsState = RoomsState.Unavailable;
+                }
+                else
+                {
+                    _browser = browser;
+                    _roomsState = RoomsState.Loaded; // Photon enviará la lista (vacía o no) enseguida.
+                    browser.Changed += RefreshRooms;
+                }
+
+                RefreshRooms();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                if (owner != null)
+                {
+                    Destroy(owner);
+                }
+            }
+        }
+
+        private void RefreshRooms()
+        {
+            if (_roomRows.Length == 0)
+            {
+                return;
+            }
+
+            IReadOnlyList<RoomInfo> rooms = _browser != null ? _browser.Rooms : Array.Empty<RoomInfo>();
+            GameSettings settings = AppContext.Settings;
+            for (int i = 0; i < _roomRows.Length; i++)
+            {
+                bool shown = i < rooms.Count;
+                _roomRows[i].SetActive(shown);
+                if (!shown)
+                {
+                    continue;
+                }
+
+                RoomInfo room = rooms[i];
+                string host = string.IsNullOrEmpty(room.HostName) ? Localization.Get("player.human", 1) : room.HostName;
+                string mode = Localization.Get(room.Teams ? "setup.mode.teams" : "setup.mode.individual");
+                string preset = Localization.Get(settings.Presets[Mathf.Clamp(room.PresetIndex, 0, settings.Presets.Count - 1)].NameKey);
+                _roomRowTexts[i].text = host + "\n" + Localization.Get("online.rooms.detail", room.Capacity, mode, preset, room.Players);
+            }
+
+            bool any = rooms.Count > 0;
+            _roomsMessage.gameObject.SetActive(!any);
+            if (!any)
+            {
+                switch (_roomsState)
+                {
+                    case RoomsState.Loaded:
+                        _roomsMessage.Set("online.rooms.empty");
+                        break;
+                    case RoomsState.Unavailable:
+                        _roomsMessage.Set("online.rooms.unavailable");
+                        break;
+                    default:
+                        _roomsMessage.Set("online.rooms.searching");
+                        break;
+                }
+            }
+        }
+
+        private void JoinListedRoom(int row)
+        {
+            IReadOnlyList<RoomInfo> rooms = _browser != null ? _browser.Rooms : Array.Empty<RoomInfo>();
+            if (_busy || row >= rooms.Count)
+            {
+                return;
+            }
+
+            _codeInput.SetTextWithoutNotify(rooms[row].Code);
+            _ = JoinRoomAsync();
         }
 
         private void RefreshEntry()
@@ -216,6 +374,7 @@ namespace Escoba.App
             }
 
             SetBusy(true);
+            StopBrowsing();
             int generation = ++_generation;
             try
             {
@@ -224,7 +383,8 @@ namespace Escoba.App
                 for (int attempt = 0; attempt < MaxCodeAttempts; attempt++)
                 {
                     string code = RoomCode.Generate(rng);
-                    FusionSessionResult session = await Connect(code, _playerCount);
+                    var advert = new RoomInfo(code, name, _playerCount, 1, _teams, _presetIndex);
+                    FusionSessionResult session = await Connect(code, _playerCount, advert);
                     if (generation != _generation || !IsOpen)
                     {
                         session?.Shutdown();
@@ -262,6 +422,7 @@ namespace Escoba.App
             finally
             {
                 SetBusy(false);
+                ResumeBrowsing();
             }
         }
 
@@ -280,11 +441,12 @@ namespace Escoba.App
             }
 
             SetBusy(true);
+            StopBrowsing();
             int generation = ++_generation;
             try
             {
                 string name = PlayerName();
-                FusionSessionResult session = await Connect(code, MaxSeats);
+                FusionSessionResult session = await Connect(code, MaxSeats, null);
                 if (generation != _generation || !IsOpen)
                 {
                     session?.Shutdown();
@@ -305,8 +467,15 @@ namespace Escoba.App
                 }
 
                 float deadline = Time.realtimeSinceStartup + ConnectTimeoutSeconds;
+                float nextQuery = 0f;
                 while (session.Transport.HostPeerId < 0 && Time.realtimeSinceStartup < deadline && generation == _generation && IsOpen)
                 {
+                    if (Time.realtimeSinceStartup >= nextQuery)
+                    {
+                        session.Transport.QueryHost(); // Por si el anuncio del host llegó antes de escuchar.
+                        nextQuery = Time.realtimeSinceStartup + 1f;
+                    }
+
                     await Task.Yield();
                 }
 
@@ -335,8 +504,15 @@ namespace Escoba.App
 
                 ShowStatus("online.connecting");
                 float answer = Time.realtimeSinceStartup + ConnectTimeoutSeconds;
+                float nextHello = Time.realtimeSinceStartup + 2f;
                 while (_client != null && _client.Seat < 0 && Time.realtimeSinceStartup < answer && generation == _generation && IsOpen)
                 {
+                    if (Time.realtimeSinceStartup >= nextHello)
+                    {
+                        _client.Join(); // El host ignora los saludos repetidos del mismo jugador.
+                        nextHello = Time.realtimeSinceStartup + 2f;
+                    }
+
                     await Task.Yield();
                 }
 
@@ -357,16 +533,18 @@ namespace Escoba.App
             finally
             {
                 SetBusy(false);
+                ResumeBrowsing();
             }
         }
 
         /// <summary>Entra en la sesión de Photon con ese código; muestra el error y devuelve null si falla.</summary>
-        private async Task<FusionSessionResult> Connect(string code, int capacity)
+        /// <param name="advert">Datos públicos de la sala si la crea este dispositivo; null si solo se une.</param>
+        private async Task<FusionSessionResult> Connect(string code, int capacity, RoomInfo advert)
         {
             ShowStatus("online.connecting");
             var owner = new GameObject("Photon");
             DontDestroyOnLoad(owner); // La conexión sobrevive al cambio a la escena de partida.
-            FusionSessionResult session = await FusionSessionLauncher.StartAsync(owner, RoomCode.SessionName(code), capacity);
+            FusionSessionResult session = await FusionSessionLauncher.StartAsync(owner, RoomCode.SessionName(code), capacity, advert);
             if (!session.Ok)
             {
                 Destroy(owner);
@@ -501,6 +679,7 @@ namespace Escoba.App
             OnlineLink link = OnlineLink.ForHost(_session.Transport, info.RemoteSeats);
             AppContext.PendingMatch = MatchConfig.OnlineHost(preset, BotDifficulty.Medium, info.Capacity, info.Teams,
                 info.LocalSeat, link, null, info.Names);
+            _session.CloseToNewPlayers(); // Ya no aparece en el listado ni admite a nadie más.
             _session = null; // Desde ahora la conexión es de la partida (AppContext.OnlineSession).
             SceneManager.LoadScene(SceneNames.Game);
         }

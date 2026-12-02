@@ -185,6 +185,11 @@
     { "key": "online.error.started", "value": "La partida ya ha empezado" },
     { "key": "online.error.host_left", "value": "El anfitrión ha cerrado la sala" },
     { "key": "online.error.timeout", "value": "La sala no responde" },
-    { "key": "online.error.need_player", "value": "Hace falta al menos otro jugador" }
+    { "key": "online.error.need_player", "value": "Hace falta al menos otro jugador" },
+    { "key": "online.rooms.title", "value": "Salas abiertas" },
+    { "key": "online.rooms.searching", "value": "Buscando salas..." },
+    { "key": "online.rooms.empty", "value": "No hay salas abiertas. Crea una o usa un código" },
+    { "key": "online.rooms.unavailable", "value": "No se pudo cargar la lista de salas" },
+    { "key": "online.rooms.detail", "value": "{0} jugadores · {1} · {2} · {3}/{0}" }
   ]
 }

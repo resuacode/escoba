@@ -85,5 +85,16 @@ namespace Escoba.Net
 
             return SessionPrefix + normalized;
         }
+
+        /// <summary>Código que corresponde a un nombre de sesión de Photon; null si no es una sala de Escoba.</summary>
+        public static string FromSessionName(string sessionName)
+        {
+            if (string.IsNullOrEmpty(sessionName) || !sessionName.StartsWith(SessionPrefix, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            return Normalize(sessionName.Substring(SessionPrefix.Length));
+        }
     }
 }

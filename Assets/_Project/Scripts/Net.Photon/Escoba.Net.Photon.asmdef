@@ -1,7 +1,7 @@
 {
     "name": "Escoba.Net.Photon",
     "rootNamespace": "Escoba.Net.Photon",
-    "references": ["Escoba.Core", "Escoba.Net", "Fusion.Unity"],
+    "references": ["Escoba.Core", "Escoba.Net", "Fusion.Unity", "Photon.Realtime"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

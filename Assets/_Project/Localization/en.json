@@ -185,6 +185,11 @@
     { "key": "online.error.started", "value": "The game has already started" },
     { "key": "online.error.host_left", "value": "The host closed the room" },
     { "key": "online.error.timeout", "value": "The room is not responding" },
-    { "key": "online.error.need_player", "value": "At least one more player is needed" }
+    { "key": "online.error.need_player", "value": "At least one more player is needed" },
+    { "key": "online.rooms.title", "value": "Open rooms" },
+    { "key": "online.rooms.searching", "value": "Looking for rooms..." },
+    { "key": "online.rooms.empty", "value": "No open rooms. Create one or use a code" },
+    { "key": "online.rooms.unavailable", "value": "The room list could not be loaded" },
+    { "key": "online.rooms.detail", "value": "{0} players · {1} · {2} · {3}/{0}" }
   ]
 }

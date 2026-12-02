@@ -773,14 +773,38 @@ namespace Escoba.Editor.Build
             Place((RectTransform)create.transform, new Vector2(0.5f, 1f), new Vector2(leftX, -775f), new Vector2(420f, 90f));
             create.image.color = Gold;
 
-            const float rightX = 400f;
+            const float rightX = 480f;
             Label(entry, "JoinTitle", "online.join_title", 42f, new Vector2(rightX, -265f), new Vector2(700f, 56f), Gold);
             TMP_InputField codeInput = CreateInputField(entry, "CodeInput", "online.code_placeholder", new Vector2(520f, 76f), 38f);
-            Place((RectTransform)codeInput.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -360f), new Vector2(520f, 76f));
+            Place((RectTransform)codeInput.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -350f), new Vector2(520f, 76f));
             codeInput.characterLimit = 9;
-            Button join = CreateButton(entry, "JoinButton", "online.join", new Vector2(420f, 90f));
-            Place((RectTransform)join.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -470f), new Vector2(420f, 90f));
+            Button join = CreateButton(entry, "JoinButton", "online.join", new Vector2(420f, 80f));
+            Place((RectTransform)join.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -438f), new Vector2(420f, 80f));
             join.image.color = Gold;
+
+            // Salas abiertas: hasta 4 filas (anfitrión, tipo de partida y botón Unirse).
+            Label(entry, "RoomsTitle", "online.rooms.title", 34f, new Vector2(rightX, -520f), new Vector2(620f, 48f), Gold);
+            const int roomRowCount = 4;
+            var roomRows = new Object[roomRowCount];
+            var roomRowTexts = new Object[roomRowCount];
+            var roomRowButtons = new Object[roomRowCount];
+            for (int i = 0; i < roomRowCount; i++)
+            {
+                Image rowBackground = CreateImage(entry, $"RoomRow{i}", new Color(1f, 1f, 1f, 0.1f), RoundedSprite);
+                Place(rowBackground.rectTransform, new Vector2(0.5f, 1f), new Vector2(rightX, -595f - (i * 74f)), new Vector2(620f, 66f));
+                TextMeshProUGUI rowText = CreateText(rowBackground.transform, "Text", null, 26f, TextAlignmentOptions.Left, TextLight);
+                Place(rowText.rectTransform, new Vector2(0f, 0.5f), new Vector2(230f, 0f), new Vector2(440f, 62f));
+                AutoSize(rowText, 15f, 26f);
+                Button rowJoin = CreateButton(rowBackground.transform, "JoinRowButton", "online.join", new Vector2(150f, 52f), 28f);
+                Place((RectTransform)rowJoin.transform, new Vector2(1f, 0.5f), new Vector2(-83f, 0f), new Vector2(150f, 52f));
+                rowJoin.image.color = Gold;
+                roomRows[i] = rowBackground.gameObject;
+                roomRowTexts[i] = rowText;
+                roomRowButtons[i] = rowJoin;
+            }
+
+            TextMeshProUGUI roomsMessage = CreateText(entry, "RoomsMessage", "online.rooms.searching", 28f, TextAlignmentOptions.Center, TextLight);
+            Place(roomsMessage.rectTransform, new Vector2(0.5f, 1f), new Vector2(rightX, -640f), new Vector2(600f, 120f));
 
             Button back = CreateButton(entry, "BackButton", "common.back", new Vector2(320f, 80f));
             Place((RectTransform)back.transform, new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(320f, 80f));
@@ -824,6 +848,10 @@ namespace Escoba.Editor.Build
             SetField(lobby, "_createButton", create);
             SetField(lobby, "_joinButton", join);
             SetField(lobby, "_backButton", back);
+            SetField(lobby, "_roomRows", roomRows);
+            SetField(lobby, "_roomRowTexts", roomRowTexts);
+            SetField(lobby, "_roomRowButtons", roomRowButtons);
+            SetField(lobby, "_roomsMessage", roomsMessage.GetComponent<LocalizedText>());
             SetField(lobby, "_roomView", room.gameObject);
             SetField(lobby, "_codeLabel", code.GetComponent<LocalizedText>());
             SetField(lobby, "_shareHint", share.gameObject);
