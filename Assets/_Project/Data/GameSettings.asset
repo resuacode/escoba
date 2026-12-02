@@ -27,3 +27,6 @@ MonoBehaviour:
   _botThinkSecondsMin: 0.6
   _botThinkSecondsMax: 1.1
   _animationSpeed: 1
+  _onlineTurnSeconds: 45
+  _onlineIdleStrikes: 2
+  _onlineSummarySeconds: 20

@@ -751,6 +751,10 @@ namespace Escoba.Editor.Build
             TMP_InputField nameInput = CreateInputField(entry, "NameInput", "online.name_placeholder", new Vector2(420f, 64f), 32f);
             Place((RectTransform)nameInput.transform, new Vector2(0.5f, 1f), new Vector2(40f, -175f), new Vector2(420f, 64f));
 
+            Button quick = CreateButton(entry, "QuickButton", "online.quick", new Vector2(360f, 70f), 32f);
+            Place((RectTransform)quick.transform, new Vector2(0.5f, 1f), new Vector2(600f, -175f), new Vector2(360f, 70f));
+            quick.image.color = Gold;
+
             const float leftX = -400f;
             Label(entry, "CreateTitle", "online.create_title", 42f, new Vector2(leftX, -265f), new Vector2(700f, 56f), Gold);
             Button[] counts = ButtonRow(entry, "PlayerCount", new[] { (string)null, null, null }, new Vector2(leftX, -345f), new Vector2(150f, 76f), 20f);
@@ -847,6 +851,7 @@ namespace Escoba.Editor.Build
             SetField(lobby, "_presetButtons", presets);
             SetField(lobby, "_createButton", create);
             SetField(lobby, "_joinButton", join);
+            SetField(lobby, "_quickButton", quick);
             SetField(lobby, "_backButton", back);
             SetField(lobby, "_roomRows", roomRows);
             SetField(lobby, "_roomRowTexts", roomRowTexts);

@@ -90,6 +90,23 @@ namespace Escoba.Presentation
             }
         }
 
+        /// <summary>Cambia el texto del botón de revancha y lo activa o desactiva (esperando a los demás, imposible…).</summary>
+        public void SetRematchState(string label, bool interactable)
+        {
+            if (_rematchButton == null)
+            {
+                return;
+            }
+
+            TMP_Text text = _rematchButton.GetComponentInChildren<TMP_Text>();
+            if (text != null)
+            {
+                text.text = label;
+            }
+
+            _rematchButton.interactable = interactable;
+        }
+
         /// <summary>Oculta el panel.</summary>
         public void Hide()
         {
@@ -100,7 +117,7 @@ namespace Escoba.Presentation
         {
             if (_rematchButton != null)
             {
-                _rematchButton.onClick.AddListener(() => Fire(ref _onRematch));
+                _rematchButton.onClick.AddListener(() => _onRematch?.Invoke()); // No se consume: en online se pide y se espera.
             }
 
             if (_menuButton != null)

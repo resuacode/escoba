@@ -25,6 +25,23 @@ namespace Escoba.App
         [SerializeField, Min(0f)] private float _botThinkSecondsMax = 1.1f;
         [SerializeField, Min(0.1f)] private float _animationSpeed = 1f;
 
+        [Header("Online")]
+        [Tooltip("Segundos que tiene cada jugador para jugar en una partida online (0 = sin límite).")]
+        [SerializeField, Min(0f)] private float _onlineTurnSeconds = 45f;
+        [Tooltip("Turnos seguidos que un jugador remoto puede dejar pasar (juega un bot por él) antes de ser expulsado.")]
+        [SerializeField, Min(1)] private int _onlineIdleStrikes = 2;
+        [Tooltip("Segundos que se muestra el resumen de ronda online antes de seguir solo (0 = hasta pulsar).")]
+        [SerializeField, Min(0f)] private float _onlineSummarySeconds = 20f;
+
+        /// <summary>Tiempo por turno en una partida online (0 = sin límite).</summary>
+        public float OnlineTurnSeconds => _onlineTurnSeconds;
+
+        /// <summary>Turnos seguidos sin jugar tras los cuales se expulsa a un jugador remoto.</summary>
+        public int OnlineIdleStrikes => Mathf.Max(1, _onlineIdleStrikes);
+
+        /// <summary>Duración máxima del resumen de ronda online (0 = sin límite).</summary>
+        public float OnlineSummarySeconds => _onlineSummarySeconds;
+
         /// <summary>Baraja activa.</summary>
         public CardSkin CardSkin => _cardSkin;
 

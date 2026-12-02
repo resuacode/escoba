@@ -130,6 +130,12 @@ namespace Escoba.Presentation
         }
 
         /// <summary>Muestra que la IA está "pensando".</summary>
+        /// <summary>Turno propio con cuenta atrás (partidas online).</summary>
+        public void SetTurnCountdown(int seconds)
+        {
+            _hud.SetTurn(Localization.Get("game.your_turn_timer", seconds));
+        }
+
         public void ShowThinking(int seat)
         {
             _hud.SetTurn(Localization.Get("game.thinking", SeatName(seat)));

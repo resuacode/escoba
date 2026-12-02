@@ -24,6 +24,7 @@ namespace Escoba.App
     {
         private const ulong BotRandomStream = 99UL;
         private const float RemoteLoadSeconds = 30f;
+        private const float RemoteTurnGraceSeconds = 3f; // Margen sobre el límite del jugador remoto (latencia).
 
         [SerializeField] private TablePresenter _table;
         [SerializeField] private RoundSummaryPanel _roundSummary;
@@ -54,6 +55,11 @@ namespace Escoba.App
         private readonly Queue<(IReadOnlyList<GameEvent> Events, PlayerView View)> _clientUpdates =
             new Queue<(IReadOnlyList<GameEvent>, PlayerView)>();
         private PlayerView _clientView;
+        private readonly int[] _idleStrikes = new int[4];
+        private bool _keepOnlineSession;
+        private bool _localWantsRematch;
+        private bool _rematchBlocked;
+        private Coroutine _countdown;
 
         /// <summary>Estado de la partida en curso (solo lectura, para tests y depuración).</summary>
         public GameState State => _engine?.State;
@@ -117,6 +123,7 @@ namespace Escoba.App
                 {
                     _host = new HostSession(_engine, _config.Online.Transport);
                     _host.SeatVacated += OnSeatVacated;
+                    _host.RematchRequested += OnRemoteRematchRequested;
                 }
             }
 
@@ -160,6 +167,7 @@ namespace Escoba.App
                 _client.UpdateReceived += OnClientUpdate;
                 _client.CommandRejected += OnClientCommandRejected;
                 _client.Interrupted += OnInterrupted;
+                _client.RematchStarted += OnRematchStarted;
                 _tutorialPanel.Hide();
                 StartCoroutine(SendReadyUntilAnswered());
                 StartCoroutine(RunOnlineClient());
@@ -195,13 +203,26 @@ namespace Escoba.App
         /// </summary>
         private void OnInterrupted(MatchInterruption interruption)
         {
-            if (IsGameOver || Interruption.HasValue)
+            if (IsGameOver)
+            {
+                // Con la partida ya terminada, que alguien se vaya solo impide la revancha.
+                if (_config.IsOnline && !_rematchBlocked)
+                {
+                    _rematchBlocked = true;
+                    _gameOver.SetRematchState(Localization.Get("gameover.rematch_unavailable"), false);
+                }
+
+                return;
+            }
+
+            if (Interruption.HasValue)
             {
                 return;
             }
 
             Interruption = interruption;
             StopAllCoroutines();
+            _countdown = null;
             Time.timeScale = 1f; // Por si la pausa estaba abierta.
             foreach (IPlayerController controller in _controllers)
             {
@@ -217,7 +238,9 @@ namespace Escoba.App
                     string who = interruption.Seat >= 0 && _seatNames != null && interruption.Seat < _seatNames.Length
                         ? _seatNames[interruption.Seat]
                         : string.Empty;
-                    title = Localization.Get("online.left.player", who);
+                    title = _client != null && interruption.Seat == _localSeat
+                        ? Localization.Get("online.left.idle")
+                        : Localization.Get("online.left.player", who);
                     break;
                 case InterruptionReason.HostLeft:
                     title = Localization.Get("online.left.host");
@@ -276,6 +299,8 @@ namespace Escoba.App
             if (_host != null)
             {
                 _host.SeatVacated -= OnSeatVacated;
+                _host.RematchRequested -= OnRemoteRematchRequested;
+                _host.Detach();
                 _config.Online.Transport.ConnectionLost -= OnHostConnectionLost;
             }
 
@@ -284,10 +309,11 @@ namespace Escoba.App
                 _client.UpdateReceived -= OnClientUpdate;
                 _client.CommandRejected -= OnClientCommandRejected;
                 _client.Interrupted -= OnInterrupted;
+                _client.RematchStarted -= OnRematchStarted;
                 _client.Detach();
             }
 
-            if (_config != null && _config.IsOnline)
+            if (_config != null && _config.IsOnline && !_keepOnlineSession)
             {
                 // Salir de la escena de partida (menú, pausa, fin) cierra también la conexión con la sala.
                 AppContext.LeaveOnlineSession();
@@ -361,6 +387,10 @@ namespace Escoba.App
                 }
 
                 PlayCardCommand command = null;
+                bool remote = _config.Seats[seat] == SeatType.Remote;
+                float turnSeconds = _config.IsOnline ? AppContext.Settings.OnlineTurnSeconds : 0f;
+                bool timed = turnSeconds > 0f && (remote || controller.IsLocalHuman);
+                float deadline = Time.realtimeSinceStartup + turnSeconds + (remote ? RemoteTurnGraceSeconds : 0f);
                 System.Diagnostics.Stopwatch watch = controller.IsLocalHuman ? null : System.Diagnostics.Stopwatch.StartNew();
                 controller.RequestCommand(_engine.GetView(seat), c => command = c);
                 if (watch != null)
@@ -369,7 +399,29 @@ namespace Escoba.App
                     PerfStats.RecordBotDecision(watch.Elapsed.TotalMilliseconds);
                 }
 
-                yield return new WaitUntil(() => command != null);
+                if (timed && controller.IsLocalHuman)
+                {
+                    StartCountdown(turnSeconds);
+                }
+
+                yield return new WaitUntil(() => command != null || (timed && Time.realtimeSinceStartup >= deadline));
+                StopCountdown();
+                if (command == null)
+                {
+                    // Se acabó el tiempo: juega un bot por el jugador y, si es remoto y reincide, se le expulsa.
+                    controller.CancelRequest();
+                    command = AutoPlay(seat);
+                    if (remote && ++_idleStrikes[seat] >= AppContext.Settings.OnlineIdleStrikes)
+                    {
+                        _host.Abandon(seat);
+                        OnInterrupted(new MatchInterruption(InterruptionReason.PlayerAbandoned, seat));
+                        yield break;
+                    }
+                }
+                else if (remote)
+                {
+                    _idleStrikes[seat] = 0;
+                }
 
                 CommandValidation validation = _engine.Validate(command);
                 if (!validation.IsValid)
@@ -388,6 +440,101 @@ namespace Escoba.App
                 _lastPlay = DescribePlay(events) ?? _lastPlay;
                 yield return PlayEvents(events);
             }
+        }
+
+        /// <summary>Jugada de un bot Medio por un jugador que ha agotado su tiempo.</summary>
+        private PlayCardCommand AutoPlay(int seat)
+        {
+            PlayCardCommand command = null;
+            var bot = new AIController(BotFactory.Create(BotDifficulty.Medium), new Pcg32Random(Seed, BotRandomStream + (ulong)seat + 40UL));
+            bot.RequestCommand(_engine.GetView(seat), c => command = c);
+            return command;
+        }
+
+        private void StartCountdown(float seconds)
+        {
+            StopCountdown();
+            _countdown = StartCoroutine(Countdown(seconds));
+        }
+
+        private void StopCountdown()
+        {
+            if (_countdown != null)
+            {
+                StopCoroutine(_countdown);
+                _countdown = null;
+            }
+        }
+
+        /// <summary>Muestra en el turno propio los segundos que quedan para jugar.</summary>
+        private IEnumerator Countdown(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            int shown = -1;
+            while (true)
+            {
+                int left = Mathf.CeilToInt(Mathf.Max(0f, end - Time.realtimeSinceStartup));
+                if (left != shown)
+                {
+                    shown = left;
+                    _table.SetTurnCountdown(left);
+                }
+
+                if (left <= 0)
+                {
+                    yield break;
+                }
+
+                yield return null;
+            }
+        }
+
+        // ---- Revancha online ----
+
+        private void RequestOnlineRematch()
+        {
+            if (_localWantsRematch || _rematchBlocked)
+            {
+                return;
+            }
+
+            _localWantsRematch = true;
+            _gameOver.SetRematchState(Localization.Get("gameover.rematch_waiting"), false);
+            if (_client != null)
+            {
+                _client.SendRematchRequest();
+            }
+            else
+            {
+                TryStartHostRematch();
+            }
+        }
+
+        private void OnRemoteRematchRequested(int seat) => TryStartHostRematch();
+
+        private void TryStartHostRematch()
+        {
+            if (_localWantsRematch && _host != null && _host.AllRemotesWantRematch)
+            {
+                _host.StartRematch();
+                BeginOnlineRematch();
+            }
+        }
+
+        private void OnRematchStarted()
+        {
+            if (_localWantsRematch)
+            {
+                BeginOnlineRematch(); // El host solo la inicia cuando todos la han pedido.
+            }
+        }
+
+        /// <summary>Recarga la partida con los mismos jugadores y la misma conexión (sin cerrar la sala).</summary>
+        private void BeginOnlineRematch()
+        {
+            _keepOnlineSession = true;
+            AppContext.PendingMatch = _config.WithSeed(null);
+            SceneManager.LoadScene(SceneNames.Game);
         }
 
         private IEnumerator PassDeviceTo(int seat)
@@ -446,7 +593,13 @@ namespace Escoba.App
             _roundSummary.Speed = _table.Speed;
             _roundSummary.Show(view.RoundNumber, view.LastRoundScore, Scores(view), columnSides,
                 columnSides.Select(s => _sideNames[s]).ToArray(), view.Rules, () => next = true);
-            yield return new WaitUntil(() => next);
+            float limit = _config.IsOnline ? AppContext.Settings.OnlineSummarySeconds : 0f;
+            float end = Time.realtimeSinceStartup + limit;
+            yield return new WaitUntil(() => next || (limit > 0f && Time.realtimeSinceStartup >= end));
+            if (!next)
+            {
+                _roundSummary.Hide(); // Nadie la ha cerrado a tiempo: la partida online no puede esperar.
+            }
         }
 
         private void ShowGameOver(PlayerView view)
@@ -468,7 +621,7 @@ namespace Escoba.App
                 title,
                 order.Select(s => _sideNames[s]).ToArray(),
                 order.Select(s => scores[s]).ToArray(),
-                _config.IsOnline ? (Action)GoToMenu : Rematch, // Sin lobby de revancha todavía: online vuelve al menú.
+                _config.IsOnline ? (Action)RequestOnlineRematch : Rematch,
                 GoToMenu,
                 humanWon);
         }
@@ -587,9 +740,16 @@ namespace Escoba.App
                 else if (view.IsMyTurn)
                 {
                     _clientController.RequestCommand(view, _client.SendCommand);
+                    float turnSeconds = AppContext.Settings.OnlineTurnSeconds;
+                    if (turnSeconds > 0f)
+                    {
+                        StartCountdown(turnSeconds);
+                    }
                 }
                 else
                 {
+                    StopCountdown();
+                    _clientController.CancelRequest(); // Por si el host jugó por nosotros al agotarse el tiempo.
                     _table.ShowThinking(view.CurrentSeat);
                 }
             }

@@ -97,7 +97,9 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso** 
 - [x] `Escoba.Net.Photon`: `FusionTransport` y `FusionSessionLauncher` (datos fiables dirigidos, Master Client como host); prueba de integración con Photon Cloud: un runner crea la sala y es el host (2026-12-02)
 - [ ] Probar a mano el intercambio de una partida entre dos instancias reales sobre Photon
 - [x] Salas por código: `RoomCode`, `LobbyHost` / `LobbyClient`, panel «Jugar online» (crear/unirse/sala de espera), arranque sincronizado y nombres de jugador (2026-12-02)
-- [ ] Partida rápida (emparejamiento con sala aleatoria)
+- [x] Partida rápida: se une a una sala rápida abierta o crea una que empieza sola al llegar el rival (2026-12-02)
+- [x] Tiempo por turno online (45 s), bot Medio al agotarse y expulsión tras 2 turnos seguidos sin jugar (2026-12-02)
+- [x] Revancha online con los mismos jugadores (2026-12-02)
 - [x] Desconexión: la partida se interrumpe sin ganador y se avisa al resto (`MatchInterruption`, `AbandonedMessage`) (2026-12-02)
 - [ ] Abandono con consecuencias: dar la partida por perdida a quien abandona (ranking/ELO) y, con más de 2 jugadores, sustituirlo por un bot Medio sin efecto en el ELO (`RemoteController.SetFallback` ya existe)
 - [ ] Reconexión y reinicio de ronda si cae el Master Client

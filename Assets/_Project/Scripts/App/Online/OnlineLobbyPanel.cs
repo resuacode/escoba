@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Escoba.AI;
@@ -36,6 +37,7 @@ namespace Escoba.App
         [SerializeField] private Button[] _presetButtons = new Button[0];
         [SerializeField] private Button _createButton;
         [SerializeField] private Button _joinButton;
+        [SerializeField] private Button _quickButton;
         [SerializeField] private Button _backButton;
 
         [Header("Salas abiertas")]
@@ -130,6 +132,11 @@ namespace Escoba.App
 
             _createButton.onClick.AddListener(() => _ = CreateRoomAsync());
             _joinButton.onClick.AddListener(() => _ = JoinRoomAsync());
+            if (_quickButton != null)
+            {
+                _quickButton.onClick.AddListener(() => _ = QuickMatchAsync());
+            }
+
             for (int i = 0; i < _roomRowButtons.Length; i++)
             {
                 int row = i;
@@ -332,8 +339,7 @@ namespace Escoba.App
                 return;
             }
 
-            _codeInput.SetTextWithoutNotify(rooms[row].Code);
-            _ = JoinRoomAsync();
+            _ = JoinRoomAsync(rooms[row].Code);
         }
 
         private void RefreshEntry()
@@ -353,6 +359,11 @@ namespace Escoba.App
 
             _createButton.interactable = !_busy;
             _joinButton.interactable = !_busy;
+            if (_quickButton != null)
+            {
+                _quickButton.interactable = !_busy && !_quickSearching;
+            }
+
             _backButton.interactable = !_busy;
         }
 
@@ -364,9 +375,100 @@ namespace Escoba.App
             return name ?? string.Empty;
         }
 
+        // ---------------------------------------------------------------- Partida rápida
+
+        private bool _quickSearching;
+        private bool _quickRoom;
+        private bool _autoStarting;
+
+        private string FindQuickRoom()
+        {
+            IReadOnlyList<RoomInfo> rooms = _browser != null ? _browser.Rooms : Array.Empty<RoomInfo>();
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                if (rooms[i].Quick && rooms[i].HasFreeSeat)
+                {
+                    return rooms[i].Code;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Partida rápida: se une a una sala rápida abierta o, si no hay ninguna, crea una (2 jugadores,
+        /// individual, reglas por defecto) que empieza sola cuando llega el rival.
+        /// </summary>
+        private async Task QuickMatchAsync()
+        {
+            if (_busy || _quickSearching)
+            {
+                return;
+            }
+
+            _quickSearching = true;
+            RefreshEntry();
+            ShowStatus("online.quick.searching");
+            string code = null;
+            bool proceed = false;
+            try
+            {
+                // Se espera al primer listado para no crear sala si ya hay una abierta.
+                float deadline = Time.realtimeSinceStartup + 3f;
+                while (_roomsState == RoomsState.Searching && Time.realtimeSinceStartup < deadline && IsOpen && _entryView.activeSelf)
+                {
+                    await Task.Yield();
+                }
+
+                code = FindQuickRoom();
+                if (code == null)
+                {
+                    // Un retraso aleatorio y una segunda mirada evitan que dos jugadores creen sala a la vez.
+                    float jitter = Time.realtimeSinceStartup + UnityEngine.Random.Range(0.2f, 1.6f);
+                    while (Time.realtimeSinceStartup < jitter && IsOpen && _entryView.activeSelf)
+                    {
+                        await Task.Yield();
+                    }
+
+                    code = FindQuickRoom();
+                }
+
+                proceed = IsOpen && _entryView.activeSelf;
+            }
+            finally
+            {
+                _quickSearching = false;
+                RefreshEntry();
+            }
+
+            if (!proceed)
+            {
+                return;
+            }
+
+            if (code != null)
+            {
+                await JoinRoomAsync(code);
+            }
+            else
+            {
+                await CreateRoomAsync(true);
+            }
+        }
+
+        private IEnumerator StartQuickMatchSoon()
+        {
+            yield return new WaitForSecondsRealtime(1.5f); // Se ve el nombre del rival antes de empezar.
+            _autoStarting = false;
+            if (_host != null && _quickRoom && _host.CanStart)
+            {
+                StartMatch();
+            }
+        }
+
         // ---------------------------------------------------------------- Conexión
 
-        private async Task CreateRoomAsync()
+        private async Task CreateRoomAsync(bool quick = false)
         {
             if (_busy)
             {
@@ -379,12 +481,16 @@ namespace Escoba.App
             try
             {
                 string name = PlayerName();
+                GameSettings settings = AppContext.Settings;
+                int capacity = quick ? 2 : _playerCount;
+                bool teams = !quick && _teams;
+                int presetIndex = quick ? settings.DefaultPresetIndex : _presetIndex;
                 var rng = new Pcg32Random((ulong)DateTime.UtcNow.Ticks);
                 for (int attempt = 0; attempt < MaxCodeAttempts; attempt++)
                 {
                     string code = RoomCode.Generate(rng);
-                    var advert = new RoomInfo(code, name, _playerCount, 1, _teams, _presetIndex);
-                    FusionSessionResult session = await Connect(code, _playerCount, advert);
+                    var advert = new RoomInfo(code, name, capacity, 1, teams, presetIndex, quick);
+                    FusionSessionResult session = await Connect(code, capacity, advert);
                     if (generation != _generation || !IsOpen)
                     {
                         session?.Shutdown();
@@ -406,7 +512,8 @@ namespace Escoba.App
                     _session = session;
                     AppContext.OnlineSession = session;
                     _code = code;
-                    _host = new LobbyHost(session.Transport, _playerCount, _teams, _presetIndex, name);
+                    _quickRoom = quick;
+                    _host = new LobbyHost(session.Transport, capacity, teams, presetIndex, name);
                     _host.MembersChanged += RefreshRoom;
                     ShowRoom();
                     return;
@@ -426,14 +533,14 @@ namespace Escoba.App
             }
         }
 
-        private async Task JoinRoomAsync()
+        private async Task JoinRoomAsync(string codeOverride = null)
         {
             if (_busy)
             {
                 return;
             }
 
-            string code = RoomCode.Normalize(_codeInput.text);
+            string code = RoomCode.Normalize(codeOverride ?? _codeInput.text);
             if (code == null)
             {
                 ShowStatus("online.error.bad_code");
@@ -574,7 +681,8 @@ namespace Escoba.App
             int mySeat = isHost ? 0 : _client?.Seat ?? -1;
 
             _codeLabel.Set("online.room_code", _code);
-            _shareHint.SetActive(isHost);
+            bool quickHost = isHost && _quickRoom;
+            _shareHint.SetActive(isHost && !_quickRoom);
             for (int seat = 0; seat < _seatTexts.Length; seat++)
             {
                 _seatTexts[seat].gameObject.SetActive(seat < capacity);
@@ -600,9 +708,26 @@ namespace Escoba.App
                 }
             }
 
-            _hostControls.SetActive(isHost);
+            _hostControls.SetActive(isHost && !_quickRoom);
             _clientHint.SetActive(!isHost);
             _startButton.interactable = isHost && _host.CanStart;
+            if (quickHost)
+            {
+                // Partida rápida: no hay botón de empezar, arranca sola al llegar el rival.
+                if (_host.CanStart)
+                {
+                    ShowStatus("online.quick.found");
+                    if (!_autoStarting)
+                    {
+                        _autoStarting = true;
+                        StartCoroutine(StartQuickMatchSoon());
+                    }
+                }
+                else
+                {
+                    ShowStatus("online.quick.searching");
+                }
+            }
         }
 
         private void OnClientUpdated()
@@ -656,6 +781,7 @@ namespace Escoba.App
                 AppContext.LeaveOnlineSession();
             }
 
+            _quickRoom = false;
             _generation++;
         }
 
