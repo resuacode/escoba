@@ -19,6 +19,10 @@ namespace Escoba.Net
         private const int TagUpdate = 2;
         private const int TagPlayCard = 3;
         private const int TagRejected = 4;
+        private const int TagLobbyHello = 5;
+        private const int TagLobbyState = 6;
+        private const int TagLobbyStart = 7;
+        private const int TagLobbyRejected = 8;
 
         private const int EvRoundStarted = 1;
         private const int EvHandDealt = 2;
@@ -67,6 +71,35 @@ namespace Escoba.Net
                 case RejectedMessage rejected:
                     w.WriteByte(TagRejected);
                     w.WriteByte((int)rejected.Error);
+                    break;
+                case LobbyHelloMessage hello:
+                    w.WriteByte(TagLobbyHello);
+                    w.WriteString(hello.Name);
+                    break;
+                case LobbyStateMessage state:
+                    w.WriteByte(TagLobbyState);
+                    w.WriteByte(state.Capacity);
+                    w.WriteBool(state.Teams);
+                    w.WriteByte(state.PresetIndex);
+                    w.WriteSmall(state.YourSeat);
+                    WriteNames(w, state.Names);
+                    break;
+                case LobbyStartMessage start:
+                    w.WriteByte(TagLobbyStart);
+                    w.WriteByte(start.Capacity);
+                    w.WriteBool(start.Teams);
+                    w.WriteByte(start.PresetIndex);
+                    w.WriteSmall(start.YourSeat);
+                    foreach (bool human in start.IsHuman)
+                    {
+                        w.WriteBool(human);
+                    }
+
+                    WriteNames(w, start.Names);
+                    break;
+                case LobbyRejectedMessage lobbyRejected:
+                    w.WriteByte(TagLobbyRejected);
+                    w.WriteByte((int)lobbyRejected.Error);
                     break;
                 default:
                     throw new ArgumentException("Tipo de mensaje desconocido: " + message.GetType().Name, nameof(message));
@@ -124,6 +157,60 @@ namespace Escoba.Net
                     break;
                 }
 
+                case TagLobbyHello:
+                    message = new LobbyHelloMessage(ReadName(r));
+                    break;
+                case TagLobbyState:
+                {
+                    int capacity = ReadCapacity(r);
+                    bool teams = r.ReadBool();
+                    int preset = r.ReadByte();
+                    int yourSeat = r.ReadSmall();
+                    string[] names = ReadNames(r, capacity);
+                    if (yourSeat < 0 || yourSeat >= capacity || names.Length > capacity)
+                    {
+                        throw new NetProtocolException("Estado de sala inconsistente.");
+                    }
+
+                    message = new LobbyStateMessage(capacity, teams, preset, yourSeat, names);
+                    break;
+                }
+
+                case TagLobbyStart:
+                {
+                    int capacity = ReadCapacity(r);
+                    bool teams = r.ReadBool();
+                    int preset = r.ReadByte();
+                    int yourSeat = r.ReadSmall();
+                    var isHuman = new bool[capacity];
+                    for (int i = 0; i < capacity; i++)
+                    {
+                        isHuman[i] = r.ReadBool();
+                    }
+
+                    string[] names = ReadNames(r, capacity);
+                    if (yourSeat < 0 || yourSeat >= capacity || names.Length != capacity || !isHuman[yourSeat]
+                        || (teams && capacity != 4))
+                    {
+                        throw new NetProtocolException("Inicio de partida inconsistente.");
+                    }
+
+                    message = new LobbyStartMessage(capacity, teams, preset, yourSeat, isHuman, names);
+                    break;
+                }
+
+                case TagLobbyRejected:
+                {
+                    int error = r.ReadByte();
+                    if (!Enum.IsDefined(typeof(LobbyError), error))
+                    {
+                        throw new NetProtocolException("Motivo de rechazo desconocido.");
+                    }
+
+                    message = new LobbyRejectedMessage((LobbyError)error);
+                    break;
+                }
+
                 default:
                     throw new NetProtocolException("Tipo de mensaje desconocido.");
             }
@@ -134,6 +221,48 @@ namespace Escoba.Net
             }
 
             return message;
+        }
+
+        // ---- Sala ----
+
+        private static void WriteNames(ByteWriter w, IReadOnlyList<string> names)
+        {
+            w.WriteByte(names.Count);
+            foreach (string name in names)
+            {
+                w.WriteString(name);
+            }
+        }
+
+        /// <summary>Nombre recibido por red: se sanea siempre (un cliente no es de fiar). Vacío = sin nombre.</summary>
+        private static string ReadName(ByteReader r) => PlayerNameRules.Sanitize(r.ReadString()) ?? string.Empty;
+
+        private static string[] ReadNames(ByteReader r, int max)
+        {
+            int count = r.ReadByte();
+            if (count > max)
+            {
+                throw new NetProtocolException("Demasiados nombres.");
+            }
+
+            var names = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                names[i] = ReadName(r);
+            }
+
+            return names;
+        }
+
+        private static int ReadCapacity(ByteReader r)
+        {
+            int capacity = r.ReadByte();
+            if (capacity < 2 || capacity > 4)
+            {
+                throw new NetProtocolException("Tamaño de sala no válido.");
+            }
+
+            return capacity;
         }
 
         // ---- Cartas ----

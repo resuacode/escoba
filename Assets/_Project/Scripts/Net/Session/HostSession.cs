@@ -123,6 +123,11 @@ namespace Escoba.Net
                 return;
             }
 
+            if (message is LobbyHelloMessage)
+            {
+                return; // Mensajes de la sala de espera: los atiende LobbyHost.
+            }
+
             if (!(message is PlayCardMessage play))
             {
                 MalformedCount++;

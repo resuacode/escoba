@@ -81,6 +81,10 @@ namespace Escoba.Net
                 case RejectedMessage rejected:
                     CommandRejected?.Invoke(rejected.Error);
                     break;
+                case LobbyStateMessage _:
+                case LobbyStartMessage _:
+                case LobbyRejectedMessage _:
+                    break; // Mensajes de la sala de espera: los atiende LobbyClient.
                 default:
                     MalformedCount++;
                     break;

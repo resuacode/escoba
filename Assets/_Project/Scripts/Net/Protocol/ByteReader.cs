@@ -46,6 +46,16 @@ namespace Escoba.Net
             return value;
         }
 
+        /// <summary>Lee un texto escrito con <see cref="ByteWriter.WriteString"/>.</summary>
+        public string ReadString()
+        {
+            int length = ReadByte();
+            Require(length);
+            string value = System.Text.Encoding.UTF8.GetString(_data, _position, length);
+            _position += length;
+            return value;
+        }
+
         private void Require(int count)
         {
             if (Remaining < count)

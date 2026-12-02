@@ -42,6 +42,19 @@ namespace Escoba.Net
             _bytes.Add((byte)(value >> 24));
         }
 
+        /// <summary>Escribe un texto corto en UTF-8 (longitud de hasta 255 bytes en un byte).</summary>
+        public void WriteString(string value)
+        {
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value ?? string.Empty);
+            if (bytes.Length > 255)
+            {
+                throw new ArgumentException("El texto ocupa más de 255 bytes.", nameof(value));
+            }
+
+            _bytes.Add((byte)bytes.Length);
+            _bytes.AddRange(bytes);
+        }
+
         public byte[] ToArray() => _bytes.ToArray();
     }
 }

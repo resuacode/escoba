@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Escoba.Core;
+
+namespace Escoba.Net
+{
+    /// <summary>
+    /// Sala de espera en el host (Master Client): admite jugadores por orden de llegada hasta llenar la
+    /// sala, mantiene a todos informados de quién hay y, al empezar, asigna los asientos (el host el 0,
+    /// los demás por orden de llegada; los asientos sobrantes los juegan bots del host). Es lógica pura:
+    /// el transporte (Photon o memoria) se le inyecta.
+    /// </summary>
+    public sealed class LobbyHost
+    {
+        private readonly INetworkTransport _transport;
+        private readonly List<Member> _members = new List<Member>();
+        private bool _started;
+
+        public LobbyHost(INetworkTransport transport, int capacity, bool teams, int presetIndex, string hostName)
+        {
+            if (capacity < 2 || capacity > 4)
+            {
+                throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "La sala admite de 2 a 4 jugadores.");
+            }
+
+            if (teams && capacity != 4)
+            {
+                throw new ArgumentException("Las parejas solo son posibles con 4 jugadores.", nameof(teams));
+            }
+
+            _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+            Capacity = capacity;
+            Teams = teams;
+            PresetIndex = presetIndex;
+            _members.Add(new Member(transport.LocalPeerId, PlayerNameRules.Sanitize(hostName) ?? string.Empty));
+            _transport.MessageReceived += OnMessageReceived;
+            _transport.PeerDisconnected += OnPeerDisconnected;
+        }
+
+        /// <summary>Asientos de la sala.</summary>
+        public int Capacity { get; }
+
+        /// <summary>Partida por parejas.</summary>
+        public bool Teams { get; }
+
+        /// <summary>Índice del preset de reglas.</summary>
+        public int PresetIndex { get; }
+
+        /// <summary>Jugadores humanos presentes (incluido el host), en orden de asiento.</summary>
+        public IReadOnlyList<string> Names => _members.Select(m => m.Name).ToArray();
+
+        /// <summary>Número de humanos presentes.</summary>
+        public int HumanCount => _members.Count;
+
+        /// <summary>Se puede empezar: hace falta al menos otro jugador además del host.</summary>
+        public bool CanStart => !_started && _members.Count >= 2;
+
+        /// <summary>Cambia la lista de jugadores.</summary>
+        public event Action MembersChanged;
+
+        /// <summary>Envía el estado actual a todos los clientes (al abrir la sala o si cambian los ajustes).</summary>
+        public void Broadcast()
+        {
+            for (int i = 1; i < _members.Count; i++)
+            {
+                SendState(_members[i], i);
+            }
+        }
+
+        /// <summary>
+        /// Cierra la sala y reparte los asientos. Devuelve los datos de arranque del host y avisa a cada
+        /// cliente con el suyo. Lanza <see cref="InvalidOperationException"/> si aún no se puede empezar.
+        /// </summary>
+        public LobbyStartInfo Start()
+        {
+            if (!CanStart)
+            {
+                throw new InvalidOperationException("Hace falta al menos otro jugador para empezar.");
+            }
+
+            _started = true;
+            var isHuman = new bool[Capacity];
+            var names = new string[Capacity];
+            var remoteSeats = new Dictionary<int, int>();
+            for (int seat = 0; seat < Capacity; seat++)
+            {
+                if (seat < _members.Count)
+                {
+                    isHuman[seat] = true;
+                    names[seat] = _members[seat].Name;
+                    if (seat > 0)
+                    {
+                        remoteSeats[_members[seat].PeerId] = seat;
+                    }
+                }
+                else
+                {
+                    names[seat] = string.Empty;
+                }
+            }
+
+            for (int seat = 1; seat < _members.Count; seat++)
+            {
+                Send(_members[seat].PeerId, new LobbyStartMessage(Capacity, Teams, PresetIndex, seat, isHuman, names));
+            }
+
+            return new LobbyStartInfo(Capacity, Teams, PresetIndex, 0, isHuman, names, remoteSeats);
+        }
+
+        /// <summary>Deja de escuchar al transporte (al salir de la sala o al pasar a la partida).</summary>
+        public void Detach()
+        {
+            _transport.MessageReceived -= OnMessageReceived;
+            _transport.PeerDisconnected -= OnPeerDisconnected;
+        }
+
+        private void OnMessageReceived(int fromPeer, byte[] payload)
+        {
+            NetMessage message;
+            try
+            {
+                message = NetCodec.Deserialize(payload);
+            }
+            catch (NetProtocolException)
+            {
+                return;
+            }
+
+            if (!(message is LobbyHelloMessage hello))
+            {
+                return;
+            }
+
+            if (_started)
+            {
+                Send(fromPeer, new LobbyRejectedMessage(LobbyError.AlreadyStarted));
+                return;
+            }
+
+            int index = _members.FindIndex(m => m.PeerId == fromPeer);
+            if (index >= 0)
+            {
+                _members[index] = new Member(fromPeer, hello.Name); // Repite el saludo: se actualiza el nombre.
+            }
+            else if (_members.Count >= Capacity)
+            {
+                Send(fromPeer, new LobbyRejectedMessage(LobbyError.RoomFull));
+                return;
+            }
+            else
+            {
+                _members.Add(new Member(fromPeer, hello.Name));
+            }
+
+            Changed();
+        }
+
+        private void OnPeerDisconnected(int peerId)
+        {
+            if (_started)
+            {
+                return; // Una vez empezada, el abandono lo gestiona la partida (bot de sustitución).
+            }
+
+            int index = _members.FindIndex(m => m.PeerId == peerId);
+            if (index > 0)
+            {
+                _members.RemoveAt(index);
+                Changed();
+            }
+        }
+
+        private void Changed()
+        {
+            Broadcast();
+            MembersChanged?.Invoke();
+        }
+
+        private void SendState(Member member, int seat)
+        {
+            Send(member.PeerId, new LobbyStateMessage(Capacity, Teams, PresetIndex, seat, Names));
+        }
+
+        private void Send(int peerId, NetMessage message) => _transport.Send(peerId, NetCodec.Serialize(message));
+
+        private readonly struct Member
+        {
+            public Member(int peerId, string name)
+            {
+                PeerId = peerId;
+                Name = name ?? string.Empty;
+            }
+
+            public int PeerId { get; }
+
+            public string Name { get; }
+        }
+    }
+}
