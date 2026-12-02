@@ -20,6 +20,7 @@ namespace Escoba.Net
             _name = PlayerNameRules.Sanitize(name) ?? string.Empty;
             _transport.MessageReceived += OnMessageReceived;
             _transport.PeerDisconnected += OnPeerDisconnected;
+            _transport.ConnectionLost += OnConnectionLost;
         }
 
         /// <summary>Par del host.</summary>
@@ -63,6 +64,7 @@ namespace Escoba.Net
         {
             _transport.MessageReceived -= OnMessageReceived;
             _transport.PeerDisconnected -= OnPeerDisconnected;
+            _transport.ConnectionLost -= OnConnectionLost;
         }
 
         private void OnMessageReceived(int fromPeer, byte[] payload)
@@ -101,6 +103,8 @@ namespace Escoba.Net
                     break;
             }
         }
+
+        private void OnConnectionLost() => HostLeft?.Invoke();
 
         private void OnPeerDisconnected(int peerId)
         {

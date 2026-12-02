@@ -62,6 +62,15 @@ namespace Escoba.Net
             }
         }
 
+        /// <summary>Simula que un par pierde su propia conexión (se lo avisa a él; a los demás, <see cref="Disconnect"/>).</summary>
+        public void LoseConnection(int peerId)
+        {
+            if (_peers.TryGetValue(peerId, out LocalTransport transport))
+            {
+                transport.RaiseConnectionLost();
+            }
+        }
+
         internal void Enqueue(int from, int to, byte[] payload)
         {
             SentCount++;
@@ -102,6 +111,8 @@ namespace Escoba.Net
 
             public event Action<int> PeerDisconnected;
 
+            public event Action ConnectionLost;
+
             public void Send(int peerId, byte[] payload)
             {
                 if (payload == null)
@@ -115,6 +126,8 @@ namespace Escoba.Net
             public void Raise(int from, byte[] payload) => MessageReceived?.Invoke(from, payload);
 
             public void RaiseDisconnected(int peerId) => PeerDisconnected?.Invoke(peerId);
+
+            public void RaiseConnectionLost() => ConnectionLost?.Invoke();
         }
     }
 }

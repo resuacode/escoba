@@ -66,6 +66,9 @@ namespace Escoba.Net.Photon
         /// <inheritdoc />
         public event Action<int> PeerDisconnected;
 
+        /// <inheritdoc />
+        public event Action ConnectionLost;
+
         /// <summary>Se ha unido un par a la sesión.</summary>
         public event Action<int> PeerJoined;
 
@@ -204,10 +207,12 @@ namespace Escoba.Net.Photon
 
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
         {
+            ConnectionLost?.Invoke();
         }
 
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
         {
+            ConnectionLost?.Invoke();
         }
 
         public void OnConnectedToServer(NetworkRunner runner)

@@ -20,5 +20,8 @@ namespace Escoba.Net
 
         /// <summary>Un par se ha desconectado.</summary>
         event Action<int> PeerDisconnected;
+
+        /// <summary>Este dispositivo ha perdido la conexión con la sesión (no la de otro par).</summary>
+        event Action ConnectionLost;
     }
 }

@@ -116,6 +116,7 @@ namespace Escoba.App
                 if (_config.IsOnline)
                 {
                     _host = new HostSession(_engine, _config.Online.Transport);
+                    _host.SeatVacated += OnSeatVacated;
                 }
             }
 
@@ -131,6 +132,11 @@ namespace Escoba.App
                 : _sideNames;
             _hotSeat = !_autoPlayAllSeats && _config.IsHotSeat;
             _localSeat = Mathf.Max(0, _config.Seats.ToList().IndexOf(SeatType.Human));
+
+            if (_host != null)
+            {
+                _config.Online.Transport.ConnectionLost += OnHostConnectionLost;
+            }
 
             _roundSummary.Hide();
             _gameOver.Hide();
@@ -153,6 +159,7 @@ namespace Escoba.App
                 _client = new ClientSession(_config.Online.Transport, _config.Online.HostPeerId);
                 _client.UpdateReceived += OnClientUpdate;
                 _client.CommandRejected += OnClientCommandRejected;
+                _client.Interrupted += OnInterrupted;
                 _tutorialPanel.Hide();
                 StartCoroutine(SendReadyUntilAnswered());
                 StartCoroutine(RunOnlineClient());
@@ -171,6 +178,56 @@ namespace Escoba.App
 
             _tutorialPanel.Hide();
             StartCoroutine(RunGame());
+        }
+
+        /// <summary>Última interrupción de una partida online (null si no ha habido; para tests y para el futuro ranking).</summary>
+        public MatchInterruption? Interruption { get; private set; }
+
+        private void OnSeatVacated(int seat) =>
+            OnInterrupted(new MatchInterruption(InterruptionReason.PlayerAbandoned, seat));
+
+        private void OnHostConnectionLost() =>
+            OnInterrupted(new MatchInterruption(InterruptionReason.ConnectionLost, -1));
+
+        /// <summary>
+        /// Política de desconexión: si alguien se va (o se pierde la conexión) la partida online termina sin
+        /// ganador y el jugador vuelve al menú. Si la partida ya había terminado, no se hace nada.
+        /// </summary>
+        private void OnInterrupted(MatchInterruption interruption)
+        {
+            if (IsGameOver || Interruption.HasValue)
+            {
+                return;
+            }
+
+            Interruption = interruption;
+            StopAllCoroutines();
+            Time.timeScale = 1f; // Por si la pausa estaba abierta.
+            foreach (IPlayerController controller in _controllers)
+            {
+                controller?.CancelRequest();
+            }
+
+            _roundSummary.Hide();
+            _passScreen.Hide();
+            string title;
+            switch (interruption.Reason)
+            {
+                case InterruptionReason.PlayerAbandoned:
+                    string who = interruption.Seat >= 0 && _seatNames != null && interruption.Seat < _seatNames.Length
+                        ? _seatNames[interruption.Seat]
+                        : string.Empty;
+                    title = Localization.Get("online.left.player", who);
+                    break;
+                case InterruptionReason.HostLeft:
+                    title = Localization.Get("online.left.host");
+                    break;
+                default:
+                    title = Localization.Get("online.left.connection");
+                    break;
+            }
+
+            _gameOver.ShowInterrupted(title, Localization.Get("online.left.detail"), GoToMenu);
         }
 
         private IPlayerController CreateController(int seat)
@@ -215,16 +272,25 @@ namespace Escoba.App
 
         private void OnDestroy()
         {
-            if (_config != null && _config.IsOnline)
+            // Dejar de escuchar antes de cerrar la sala: irse uno mismo no es una interrupción.
+            if (_host != null)
             {
-                // Salir de la escena de partida (menú, pausa, fin) cierra también la conexión con la sala.
-                AppContext.LeaveOnlineSession();
+                _host.SeatVacated -= OnSeatVacated;
+                _config.Online.Transport.ConnectionLost -= OnHostConnectionLost;
             }
 
             if (_client != null)
             {
                 _client.UpdateReceived -= OnClientUpdate;
                 _client.CommandRejected -= OnClientCommandRejected;
+                _client.Interrupted -= OnInterrupted;
+                _client.Detach();
+            }
+
+            if (_config != null && _config.IsOnline)
+            {
+                // Salir de la escena de partida (menú, pausa, fin) cierra también la conexión con la sala.
+                AppContext.LeaveOnlineSession();
             }
 
             if (_table != null && _tutorialPanel != null)

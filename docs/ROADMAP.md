@@ -98,5 +98,7 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso** 
 - [ ] Probar a mano el intercambio de una partida entre dos instancias reales sobre Photon
 - [x] Salas por código: `RoomCode`, `LobbyHost` / `LobbyClient`, panel «Jugar online» (crear/unirse/sala de espera), arranque sincronizado y nombres de jugador (2026-12-02)
 - [ ] Partida rápida (emparejamiento con sala aleatoria)
-- [ ] Reconexión, abandono (bot Medio tras 30 s) y reinicio de ronda si cae el Master Client
+- [x] Desconexión: la partida se interrumpe sin ganador y se avisa al resto (`MatchInterruption`, `AbandonedMessage`) (2026-12-02)
+- [ ] Abandono con consecuencias: dar la partida por perdida a quien abandona (ranking/ELO) y, con más de 2 jugadores, sustituirlo por un bot Medio sin efecto en el ELO (`RemoteController.SetFallback` ya existe)
+- [ ] Reconexión y reinicio de ronda si cae el Master Client
 - [x] Menús online y textos es/gl/en (gallego revisado con el DRAG: anfitrión, agardar, sala) (2026-12-02)

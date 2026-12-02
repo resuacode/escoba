@@ -104,7 +104,7 @@ Carpeta `Assets/_Project/Scripts/Net/`, namespace `Escoba.Net` (C# puro). Funcio
 | `HostSession` | Lado autoridad (Master Client): `AddRemote(peer, seat)`, `Publish(events)` envía a cada asiento solo lo que puede ver (`IsPrivateTo`) y su vista; valida con el motor las jugadas remotas (asiento, turno, legalidad) y rechaza las ilegales |
 | `RemoteController` | `IPlayerController` del asiento remoto: el bucle de partida del host lo usa como a cualquier otro. Guarda una jugada adelantada si el cliente responde antes de que el host la pida; `SetFallback` lo sustituye por un bot al abandonar |
 | `HiddenHandDealtEvent` (Core) | Versión pública de `HandDealtEvent`: a los demás jugadores solo les llega cuántas cartas se reparten. Solo la emite `HostSession`; la mesa la anima igual |
-| `ClientSession` | Lado cliente sin motor: recibe asiento, eventos y vista (`UpdateReceived`), envía jugadas, solo acepta mensajes del host |
+| `ClientSession` | Lado cliente sin motor: recibe asiento, eventos y vista (`UpdateReceived`), envía jugadas, solo acepta mensajes del host; `Interrupted` avisa si abandona alguien o se pierde la conexión (`MatchInterruption`: política actual, partida sin ganador y vuelta al menú) |
 
 Decisiones:
 - El host **no** tiene un bucle propio: lo ejecuta el mismo que PvE y hot-seat y llama a `HostSession.Publish` tras cada `Apply`. Las vistas del cliente se comparan con el motor igual que `TablePresenter.FindInconsistency`.

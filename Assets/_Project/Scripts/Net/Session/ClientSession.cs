@@ -13,12 +13,15 @@ namespace Escoba.Net
     {
         private readonly INetworkTransport _transport;
         private readonly int _hostPeerId;
+        private bool _interrupted;
 
         public ClientSession(INetworkTransport transport, int hostPeerId)
         {
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             _hostPeerId = hostPeerId;
             _transport.MessageReceived += OnMessageReceived;
+            _transport.PeerDisconnected += OnPeerDisconnected;
+            _transport.ConnectionLost += OnConnectionLost;
         }
 
         /// <summary>Asiento asignado por el host (-1 hasta recibirlo).</summary>
@@ -40,6 +43,20 @@ namespace Escoba.Net
         public event Action<CommandError> CommandRejected;
 
         /// <summary>
+        /// La partida no puede continuar: abandona un jugador o el host, o se pierde la conexión. Se
+        /// lanza como mucho una vez.
+        /// </summary>
+        public event Action<MatchInterruption> Interrupted;
+
+        /// <summary>Deja de escuchar al transporte (al salir de la partida).</summary>
+        public void Detach()
+        {
+            _transport.MessageReceived -= OnMessageReceived;
+            _transport.PeerDisconnected -= OnPeerDisconnected;
+            _transport.ConnectionLost -= OnConnectionLost;
+        }
+
+        /// <summary>
         /// Avisa al host de que este dispositivo está listo para recibir la partida. Repetir hasta que
         /// llegue el asiento (<see cref="SeatAssigned"/>): el host puede no estar listo aún.
         /// </summary>
@@ -57,6 +74,27 @@ namespace Escoba.Net
             }
 
             _transport.Send(_hostPeerId, NetCodec.Serialize(new PlayCardMessage(command)));
+        }
+
+        private void OnPeerDisconnected(int peerId)
+        {
+            if (peerId == _hostPeerId)
+            {
+                Interrupt(new MatchInterruption(InterruptionReason.HostLeft, -1));
+            }
+        }
+
+        private void OnConnectionLost() => Interrupt(new MatchInterruption(InterruptionReason.ConnectionLost, -1));
+
+        private void Interrupt(MatchInterruption interruption)
+        {
+            if (_interrupted)
+            {
+                return;
+            }
+
+            _interrupted = true;
+            Interrupted?.Invoke(interruption);
         }
 
         private void OnMessageReceived(int fromPeer, byte[] payload)
@@ -89,6 +127,9 @@ namespace Escoba.Net
                     break;
                 case RejectedMessage rejected:
                     CommandRejected?.Invoke(rejected.Error);
+                    break;
+                case AbandonedMessage abandoned:
+                    Interrupt(new MatchInterruption(InterruptionReason.PlayerAbandoned, abandoned.Seat));
                     break;
                 case LobbyStateMessage _:
                 case LobbyStartMessage _:

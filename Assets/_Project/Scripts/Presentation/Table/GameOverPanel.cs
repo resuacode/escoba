@@ -46,6 +46,24 @@ namespace Escoba.Presentation
             StartCoroutine(Animate(celebrate));
         }
 
+        /// <summary>
+        /// Muestra un aviso de partida interrumpida (abandono, conexión perdida): título, detalle y solo
+        /// el botón de volver al menú. Sin animación, para que funcione aunque el tiempo esté detenido.
+        /// </summary>
+        public void ShowInterrupted(string title, string detail, Action onMenu)
+        {
+            _onRematch = null;
+            _onMenu = onMenu;
+            _title.text = title;
+            _title.transform.localScale = Vector3.one;
+            _scores.text = detail;
+            _rematchButton.gameObject.SetActive(false);
+            RectTransform menu = (RectTransform)_menuButton.transform;
+            menu.anchoredPosition = new Vector2(0f, menu.anchoredPosition.y); // Centrado: es el único botón.
+            gameObject.SetActive(true);
+            transform.SetAsLastSibling();
+        }
+
         private IEnumerator Animate(bool celebrate)
         {
             Transform title = _title.transform;

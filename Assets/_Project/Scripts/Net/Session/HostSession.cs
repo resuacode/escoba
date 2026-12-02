@@ -30,7 +30,10 @@ namespace Escoba.Net
             _transport.PeerDisconnected += OnPeerDisconnected;
         }
 
-        /// <summary>Un jugador remoto se ha desconectado y su asiento queda vacante (lo cubrirá un sustituto tras el plazo).</summary>
+        /// <summary>
+        /// Un jugador remoto se ha desconectado y su asiento queda vacante (asiento). Los demás clientes
+        /// reciben antes el aviso de abandono; quien tiene el motor decide qué hacer con la partida.
+        /// </summary>
         public event Action<int> SeatVacated;
 
         /// <summary>Un jugador remoto ha avisado de que su escena de partida está lista (asiento).</summary>
@@ -179,6 +182,14 @@ namespace Escoba.Net
         {
             if (_seatOfPeer.TryGetValue(peerId, out int seat))
             {
+                _seatOfPeer.Remove(peerId);
+                _ready.Remove(seat);
+                byte[] notice = NetCodec.Serialize(new AbandonedMessage(seat));
+                foreach (int other in _seatOfPeer.Keys)
+                {
+                    _transport.Send(other, notice);
+                }
+
                 SeatVacated?.Invoke(seat);
             }
         }
