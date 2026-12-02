@@ -38,6 +38,14 @@ namespace Escoba.Net.Photon
                 throw new ArgumentNullException(nameof(owner));
             }
 
+            if (!HasAppId())
+            {
+                // Sin App ID (checkout limpio, tests de CI) conectar solo genera errores de Photon: no hay listado.
+                var offline = new FusionRoomBrowser(owner, null) { Error = "Sin App ID de Photon" };
+                offline.Close();
+                return offline;
+            }
+
             NetworkRunner runner = owner.AddComponent<NetworkRunner>();
             runner.ProvideInput = false;
             var browser = new FusionRoomBrowser(owner, runner);
@@ -53,6 +61,12 @@ namespace Escoba.Net.Photon
             return browser;
         }
 
+        private static bool HasAppId()
+        {
+            return global::Fusion.Photon.Realtime.PhotonAppSettings.TryGetGlobal(out var settings)
+                   && !string.IsNullOrEmpty(settings.AppSettings.AppIdFusion);
+        }
+
         /// <summary>Motivo del fallo al conectar; null si todo fue bien.</summary>
         public string Error { get; private set; }
 
@@ -66,8 +80,12 @@ namespace Escoba.Net.Photon
 
             _closed = true;
             Changed = null;
-            _runner.RemoveCallbacks(this);
-            _ = _runner.Shutdown();
+            if (_runner != null)
+            {
+                _runner.RemoveCallbacks(this);
+                _ = _runner.Shutdown();
+            }
+
             if (_owner != null)
             {
                 UnityEngine.Object.Destroy(_owner);
