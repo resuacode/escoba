@@ -5,28 +5,6 @@ using UnityEngine;
 
 namespace Escoba.Net.Photon
 {
-    /// <summary>Resultado de entrar en una sesión de Photon: el transporte o el motivo del fallo.</summary>
-    public sealed class FusionSessionResult
-    {
-        public FusionSessionResult(NetworkRunner runner, FusionTransport transport, string error)
-        {
-            Runner = runner;
-            Transport = transport;
-            Error = error;
-        }
-
-        /// <summary>Runner de Fusion (null si falló).</summary>
-        public NetworkRunner Runner { get; }
-
-        /// <summary>Transporte listo para usar (null si falló).</summary>
-        public FusionTransport Transport { get; }
-
-        /// <summary>Descripción del fallo; null si todo fue bien.</summary>
-        public string Error { get; }
-
-        public bool Ok => Error == null;
-    }
-
     /// <summary>
     /// Crea o se une a una sesión de Photon Fusion en Shared Mode con el nombre dado (el código de sala).
     /// Quien entra primero es el Master Client y, por tanto, el host de la partida. No usa escenas ni
@@ -63,10 +41,10 @@ namespace Escoba.Net.Photon
             if (!result.Ok)
             {
                 UnityEngine.Object.Destroy(runner);
-                return new FusionSessionResult(null, null, $"{result.ShutdownReason}: {result.ErrorMessage}");
+                return new FusionSessionResult(null, null, null, $"{result.ShutdownReason}: {result.ErrorMessage}");
             }
 
-            return new FusionSessionResult(runner, new FusionTransport(runner), null);
+            return new FusionSessionResult(owner, runner, new FusionTransport(runner), null);
         }
     }
 }

@@ -11,7 +11,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - **Partida online en la escena de juego**: `GameController` funciona como host (asientos remotos con `RemoteController`, jugadas publicadas a los clientes) o como cliente sin motor (`RunOnlineClient`: pinta los eventos del host y envía las jugadas de su asiento). Nuevos `OnlineLink`, `SeatType.Remote` y `MatchConfig.OnlineHost/OnlineClient`.
 - Core: `HiddenHandDealtEvent` (a los demás jugadores solo les llega cuántas cartas se reparten).
 - **Transporte sobre Photon Fusion** (`Escoba.Net.Photon`): `FusionTransport` y `FusionSessionLauncher`. Usa datos fiables dirigidos a un jugador en vez de RPC (sin límite de 512 bytes); el Master Client es el host y se anuncia a los demás. Prueba de integración explícita contra Photon Cloud.
-- Tests: `NetProtocolTests` y `OnlineMatchTests` (38) y `OnlineGamePlayTests` (4, PlayMode con red en memoria). Total: 254 EditMode + 17 PlayMode.
+- **Jugar online (menú)**: el botón «Jugar online» abre un panel para crear una sala (2-4 jugadores, individual o parejas, reglas), unirse con un código de 5 caracteres y esperar en la sala; el anfitrión empieza cuando hay al menos otro jugador y la IA ocupa los asientos libres. Los nombres de los jugadores se ven en la mesa. Textos en es/gl/en.
+- Net: `RoomCode`, `LobbyHost`, `LobbyClient`, mensajes de sala y `ReadyMessage`; el host espera a que todos hayan cargado la partida antes de repartir.
+- Tests: `NetProtocolTests` y `OnlineMatchTests` (38) y `OnlineGamePlayTests` (4, PlayMode con red en memoria). `LobbyTests`, `OnlineConfigTests` y `OnlineMenuPlayTests`. Total: 291 EditMode + 20 PlayMode.
 
 ## [0.6.0] - 2026-11-30
 Tutorial guiado interactivo (M5).

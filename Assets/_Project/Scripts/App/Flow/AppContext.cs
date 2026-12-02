@@ -30,6 +30,17 @@ namespace Escoba.App
         /// <summary>Partida elegida en el menú (null = usar valores por defecto).</summary>
         public static MatchConfig PendingMatch { get; set; }
 
+        /// <summary>Conexión con la sala de Photon de la partida online en curso (null si no hay).</summary>
+        public static Escoba.Net.Photon.FusionSessionResult OnlineSession { get; set; }
+
+        /// <summary>Cierra la conexión con la sala online, si la hay.</summary>
+        public static void LeaveOnlineSession()
+        {
+            Escoba.Net.Photon.FusionSessionResult session = OnlineSession;
+            OnlineSession = null;
+            session?.Shutdown();
+        }
+
         /// <summary>Multiplicador de velocidad de animaciones: el del asset por el elegido por el jugador.</summary>
         public static float AnimationSpeed => (Settings != null ? Settings.AnimationSpeed : 1f) * (User?.SpeedMultiplier ?? 1f);
 
@@ -79,6 +90,7 @@ namespace Escoba.App
             User = null;
             Audio = null;
             PendingMatch = null;
+            OnlineSession = null;
         }
     }
 }

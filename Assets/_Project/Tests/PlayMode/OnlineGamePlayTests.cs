@@ -72,6 +72,7 @@ namespace Escoba.Tests.PlayMode
                     }
                 };
                 clients.Add(client);
+                client.SendReady(); // Como haría su escena de partida al cargar.
             }
 
             OnlineLink link = OnlineLink.ForHost(hostTransport, remoteSeats);
@@ -128,8 +129,11 @@ namespace Escoba.Tests.PlayMode
                 network.DeliverAll();
                 if (!started)
                 {
-                    host.Publish(engine.StartGame());
-                    started = true;
+                    if (host.AllRemotesReady) // El cliente avisa al cargar la escena.
+                    {
+                        host.Publish(engine.StartGame());
+                        started = true;
+                    }
                 }
                 else if (engine.State.Phase == GamePhase.RoundOver)
                 {

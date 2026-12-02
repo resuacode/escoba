@@ -1,0 +1,541 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Escoba.AI;
+using Escoba.Core;
+using Escoba.Net;
+using Escoba.Net.Photon;
+using Escoba.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace Escoba.App
+{
+    /// <summary>
+    /// Panel "Jugar online": crear una sala (tamaño, parejas y reglas), unirse con su código y la sala de
+    /// espera. El anfitrión es el Master Client de la sesión de Photon y empieza la partida cuando hay al
+    /// menos otro jugador; los asientos libres los ocupa la IA. Al empezar, la conexión pasa a la escena de
+    /// partida por <see cref="AppContext.OnlineSession"/> y <see cref="MatchConfig.Online"/>.
+    /// </summary>
+    public sealed class OnlineLobbyPanel : MonoBehaviour
+    {
+        private const float ConnectTimeoutSeconds = 12f;
+        private const int MaxCodeAttempts = 4;
+        private const int MaxSeats = 4;
+
+        [Header("Entrada")]
+        [SerializeField] private GameObject _entryView;
+        [SerializeField] private TMP_InputField _nameInput;
+        [SerializeField] private TMP_InputField _codeInput;
+        [Tooltip("Botones 2, 3 y 4 jugadores.")]
+        [SerializeField] private Button[] _playerCountButtons = new Button[3];
+        [Tooltip("Botones Individual y Por parejas.")]
+        [SerializeField] private Button[] _modeButtons = new Button[2];
+        [SerializeField] private Button[] _presetButtons = new Button[0];
+        [SerializeField] private Button _createButton;
+        [SerializeField] private Button _joinButton;
+        [SerializeField] private Button _backButton;
+
+        [Header("Sala")]
+        [SerializeField] private GameObject _roomView;
+        [SerializeField] private LocalizedText _codeLabel;
+        [SerializeField] private GameObject _shareHint;
+        [SerializeField] private TMP_Text[] _seatTexts = new TMP_Text[MaxSeats];
+        [SerializeField] private GameObject _hostControls;
+        [SerializeField] private GameObject _clientHint;
+        [SerializeField] private Button _startButton;
+        [SerializeField] private Button _leaveButton;
+
+        [Header("Estado")]
+        [SerializeField] private LocalizedText _status;
+        [SerializeField] private Color _selectedColor = new Color(0.95f, 0.78f, 0.25f, 1f);
+        [SerializeField] private Color _normalColor = Color.white;
+
+        private Action _onClosed;
+        private bool _wired;
+        private bool _busy;
+        private int _playerCount = 2;
+        private bool _teams;
+        private int _presetIndex;
+
+        private FusionSessionResult _session;
+        private LobbyHost _host;
+        private LobbyClient _client;
+        private string _code;
+        private int _generation;
+
+        /// <summary>Indica si el panel está abierto.</summary>
+        public bool IsOpen => gameObject.activeSelf;
+
+        /// <summary>Hay una sala abierta (anfitrión o invitado).</summary>
+        public bool InRoom => _host != null || _client != null;
+
+        /// <summary>Abre el panel en la pantalla de entrada.</summary>
+        public void Open(Action onClosed = null)
+        {
+            Wire();
+            _onClosed = onClosed;
+            GameSettings settings = AppContext.Settings;
+            _presetIndex = Mathf.Clamp(AppContext.Store.GetInt(SettingsKeys.LastPreset, settings.DefaultPresetIndex), 0, settings.Presets.Count - 1);
+            _nameInput.SetTextWithoutNotify(AppContext.Store.GetString(SettingsKeys.OnlineName, string.Empty));
+            _codeInput.SetTextWithoutNotify(string.Empty);
+            gameObject.SetActive(true);
+            ShowEntry();
+        }
+
+        /// <summary>Cierra el panel (y la sala, si había una abierta).</summary>
+        public void Close()
+        {
+            LeaveRoom();
+            gameObject.SetActive(false);
+            Action callback = _onClosed;
+            _onClosed = null;
+            callback?.Invoke();
+        }
+
+        private void Wire()
+        {
+            if (_wired)
+            {
+                return;
+            }
+
+            _wired = true;
+            for (int i = 0; i < _playerCountButtons.Length; i++)
+            {
+                int count = i + 2;
+                _playerCountButtons[i].onClick.AddListener(() => SetPlayerCount(count));
+            }
+
+            _modeButtons[0].onClick.AddListener(() => SetTeams(false));
+            _modeButtons[1].onClick.AddListener(() => SetTeams(true));
+            for (int i = 0; i < _presetButtons.Length; i++)
+            {
+                int index = i;
+                _presetButtons[i].onClick.AddListener(() => SetPreset(index));
+            }
+
+            _createButton.onClick.AddListener(() => _ = CreateRoomAsync());
+            _joinButton.onClick.AddListener(() => _ = JoinRoomAsync());
+            _backButton.onClick.AddListener(Close);
+            _startButton.onClick.AddListener(StartMatch);
+            _leaveButton.onClick.AddListener(() =>
+            {
+                LeaveRoom();
+                ShowEntry();
+            });
+            Localization.Service.LanguageChanged += OnLanguageChanged;
+        }
+
+        private void OnDestroy()
+        {
+            if (Localization.Service != null)
+            {
+                Localization.Service.LanguageChanged -= OnLanguageChanged;
+            }
+        }
+
+        private void OnLanguageChanged()
+        {
+            if (IsOpen && InRoom)
+            {
+                RefreshRoom();
+            }
+        }
+
+        // ---------------------------------------------------------------- Entrada
+
+        private void SetPlayerCount(int count)
+        {
+            _playerCount = count;
+            if (count != 4)
+            {
+                _teams = false;
+            }
+
+            RefreshEntry();
+        }
+
+        private void SetTeams(bool teams)
+        {
+            _teams = teams && _playerCount == MaxSeats;
+            RefreshEntry();
+        }
+
+        private void SetPreset(int index)
+        {
+            _presetIndex = index;
+            RefreshEntry();
+        }
+
+        private void ShowEntry()
+        {
+            _entryView.SetActive(true);
+            _roomView.SetActive(false);
+            ClearStatus();
+            RefreshEntry();
+        }
+
+        private void RefreshEntry()
+        {
+            for (int i = 0; i < _playerCountButtons.Length; i++)
+            {
+                _playerCountButtons[i].image.color = i + 2 == _playerCount ? _selectedColor : _normalColor;
+            }
+
+            _modeButtons[0].image.color = _teams ? _normalColor : _selectedColor;
+            _modeButtons[1].image.color = _teams ? _selectedColor : _normalColor;
+            _modeButtons[1].interactable = _playerCount == MaxSeats && !_busy;
+            for (int i = 0; i < _presetButtons.Length; i++)
+            {
+                _presetButtons[i].image.color = i == _presetIndex ? _selectedColor : _normalColor;
+            }
+
+            _createButton.interactable = !_busy;
+            _joinButton.interactable = !_busy;
+            _backButton.interactable = !_busy;
+        }
+
+        private string PlayerName()
+        {
+            string name = PlayerNameRules.Sanitize(_nameInput.text);
+            AppContext.Store.SetString(SettingsKeys.OnlineName, name ?? string.Empty);
+            AppContext.Store.Save();
+            return name ?? string.Empty;
+        }
+
+        // ---------------------------------------------------------------- Conexión
+
+        private async Task CreateRoomAsync()
+        {
+            if (_busy)
+            {
+                return;
+            }
+
+            SetBusy(true);
+            int generation = ++_generation;
+            try
+            {
+                string name = PlayerName();
+                var rng = new Pcg32Random((ulong)DateTime.UtcNow.Ticks);
+                for (int attempt = 0; attempt < MaxCodeAttempts; attempt++)
+                {
+                    string code = RoomCode.Generate(rng);
+                    FusionSessionResult session = await Connect(code, _playerCount);
+                    if (generation != _generation || !IsOpen)
+                    {
+                        session?.Shutdown();
+                        return;
+                    }
+
+                    if (session == null)
+                    {
+                        return; // El error ya se ha mostrado.
+                    }
+
+                    if (!session.Transport.IsHost)
+                    {
+                        // Ese código ya lo usaba otra sala: se prueba con otro.
+                        session.Shutdown();
+                        continue;
+                    }
+
+                    _session = session;
+                    AppContext.OnlineSession = session;
+                    _code = code;
+                    _host = new LobbyHost(session.Transport, _playerCount, _teams, _presetIndex, name);
+                    _host.MembersChanged += RefreshRoom;
+                    ShowRoom();
+                    return;
+                }
+
+                ShowStatus("online.error.connect", "-");
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                ShowStatus("online.error.connect", e.Message);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        private async Task JoinRoomAsync()
+        {
+            if (_busy)
+            {
+                return;
+            }
+
+            string code = RoomCode.Normalize(_codeInput.text);
+            if (code == null)
+            {
+                ShowStatus("online.error.bad_code");
+                return;
+            }
+
+            SetBusy(true);
+            int generation = ++_generation;
+            try
+            {
+                string name = PlayerName();
+                FusionSessionResult session = await Connect(code, MaxSeats);
+                if (generation != _generation || !IsOpen)
+                {
+                    session?.Shutdown();
+                    return;
+                }
+
+                if (session == null)
+                {
+                    return;
+                }
+
+                if (session.Transport.IsHost)
+                {
+                    // Nadie la había creado: Photon acaba de abrir una sala vacía con ese código.
+                    session.Shutdown();
+                    ShowStatus("online.error.no_room");
+                    return;
+                }
+
+                float deadline = Time.realtimeSinceStartup + ConnectTimeoutSeconds;
+                while (session.Transport.HostPeerId < 0 && Time.realtimeSinceStartup < deadline && generation == _generation && IsOpen)
+                {
+                    await Task.Yield();
+                }
+
+                if (generation != _generation || !IsOpen)
+                {
+                    session.Shutdown();
+                    return;
+                }
+
+                if (session.Transport.HostPeerId < 0)
+                {
+                    session.Shutdown();
+                    ShowStatus("online.error.timeout");
+                    return;
+                }
+
+                _session = session;
+                AppContext.OnlineSession = session;
+                _code = code;
+                _client = new LobbyClient(session.Transport, session.Transport.HostPeerId, name);
+                _client.Updated += OnClientUpdated;
+                _client.Rejected += OnClientRejected;
+                _client.Started += OnClientStarted;
+                _client.HostLeft += OnHostLeft;
+                _client.Join();
+
+                ShowStatus("online.connecting");
+                float answer = Time.realtimeSinceStartup + ConnectTimeoutSeconds;
+                while (_client != null && _client.Seat < 0 && Time.realtimeSinceStartup < answer && generation == _generation && IsOpen)
+                {
+                    await Task.Yield();
+                }
+
+                if (_client != null && _client.Seat < 0 && generation == _generation)
+                {
+                    LeaveRoom();
+                    ShowEntry();
+                    ShowStatus("online.error.timeout");
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                LeaveRoom();
+                ShowEntry();
+                ShowStatus("online.error.connect", e.Message);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        /// <summary>Entra en la sesión de Photon con ese código; muestra el error y devuelve null si falla.</summary>
+        private async Task<FusionSessionResult> Connect(string code, int capacity)
+        {
+            ShowStatus("online.connecting");
+            var owner = new GameObject("Photon");
+            DontDestroyOnLoad(owner); // La conexión sobrevive al cambio a la escena de partida.
+            FusionSessionResult session = await FusionSessionLauncher.StartAsync(owner, RoomCode.SessionName(code), capacity);
+            if (!session.Ok)
+            {
+                Destroy(owner);
+                ShowStatus("online.error.connect", session.Error);
+                return null;
+            }
+
+            ClearStatus();
+            return session;
+        }
+
+        // ---------------------------------------------------------------- Sala
+
+        private void ShowRoom()
+        {
+            _entryView.SetActive(false);
+            _roomView.SetActive(true);
+            ClearStatus();
+            RefreshRoom();
+        }
+
+        private void RefreshRoom()
+        {
+            bool isHost = _host != null;
+            IReadOnlyList<string> names = isHost ? _host.Names : _client?.Names ?? Array.Empty<string>();
+            int capacity = isHost ? _host.Capacity : _client != null ? _client.Capacity : 0;
+            int mySeat = isHost ? 0 : _client?.Seat ?? -1;
+
+            _codeLabel.Set("online.room_code", _code);
+            _shareHint.SetActive(isHost);
+            for (int seat = 0; seat < _seatTexts.Length; seat++)
+            {
+                _seatTexts[seat].gameObject.SetActive(seat < capacity);
+                if (seat >= capacity)
+                {
+                    continue;
+                }
+
+                if (seat < names.Count)
+                {
+                    string name = string.IsNullOrEmpty(names[seat]) ? Localization.Get("player.human", seat + 1) : names[seat];
+                    string tag = seat == 0 ? " " + Localization.Get("online.host_tag") : string.Empty;
+                    if (seat == mySeat)
+                    {
+                        tag += " " + Localization.Get("online.you_tag");
+                    }
+
+                    _seatTexts[seat].text = name + tag;
+                }
+                else
+                {
+                    _seatTexts[seat].text = Localization.Get("online.seat_empty");
+                }
+            }
+
+            _hostControls.SetActive(isHost);
+            _clientHint.SetActive(!isHost);
+            _startButton.interactable = isHost && _host.CanStart;
+        }
+
+        private void OnClientUpdated()
+        {
+            if (!_roomView.activeSelf)
+            {
+                ShowRoom();
+            }
+            else
+            {
+                RefreshRoom();
+            }
+        }
+
+        private void OnClientRejected(LobbyError error)
+        {
+            LeaveRoom();
+            ShowEntry();
+            ShowStatus(error == LobbyError.RoomFull ? "online.error.full" : "online.error.started");
+        }
+
+        private void OnHostLeft()
+        {
+            LeaveRoom();
+            ShowEntry();
+            ShowStatus("online.error.host_left");
+        }
+
+        private void LeaveRoom()
+        {
+            if (_host != null)
+            {
+                _host.MembersChanged -= RefreshRoom;
+                _host.Detach();
+                _host = null;
+            }
+
+            if (_client != null)
+            {
+                _client.Updated -= OnClientUpdated;
+                _client.Rejected -= OnClientRejected;
+                _client.Started -= OnClientStarted;
+                _client.HostLeft -= OnHostLeft;
+                _client.Detach();
+                _client = null;
+            }
+
+            if (_session != null)
+            {
+                _session = null;
+                AppContext.LeaveOnlineSession();
+            }
+
+            _generation++;
+        }
+
+        // ---------------------------------------------------------------- Empezar
+
+        private void StartMatch()
+        {
+            if (_host == null || !_host.CanStart)
+            {
+                ShowStatus("online.error.need_player");
+                return;
+            }
+
+            LobbyStartInfo info = _host.Start();
+            _host.MembersChanged -= RefreshRoom;
+            _host.Detach();
+            _host = null;
+
+            GameSettings settings = AppContext.Settings;
+            RulesPreset preset = settings.Presets[Mathf.Clamp(info.PresetIndex, 0, settings.Presets.Count - 1)];
+            OnlineLink link = OnlineLink.ForHost(_session.Transport, info.RemoteSeats);
+            AppContext.PendingMatch = MatchConfig.OnlineHost(preset, BotDifficulty.Medium, info.Capacity, info.Teams,
+                info.LocalSeat, link, null, info.Names);
+            _session = null; // Desde ahora la conexión es de la partida (AppContext.OnlineSession).
+            SceneManager.LoadScene(SceneNames.Game);
+        }
+
+        private void OnClientStarted(LobbyStartInfo info)
+        {
+            OnlineLink link = OnlineLink.ForClient(_session.Transport, _client.HostPeerId);
+            AppContext.PendingMatch = MatchConfig.OnlineClient(info.Capacity, info.Teams, info.LocalSeat, link, info.IsHuman, info.Names);
+            _client.Updated -= OnClientUpdated;
+            _client.Rejected -= OnClientRejected;
+            _client.Started -= OnClientStarted;
+            _client.HostLeft -= OnHostLeft;
+            _client.Detach();
+            _client = null;
+            _session = null;
+            SceneManager.LoadScene(SceneNames.Game);
+        }
+
+        // ---------------------------------------------------------------- Estado
+
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            RefreshEntry();
+        }
+
+        private void ShowStatus(string key, params object[] args)
+        {
+            _status.gameObject.SetActive(true);
+            _status.Set(key, args);
+        }
+
+        private void ClearStatus()
+        {
+            _status.gameObject.SetActive(false);
+        }
+    }
+}

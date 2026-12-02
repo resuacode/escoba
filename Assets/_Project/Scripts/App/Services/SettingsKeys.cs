@@ -10,5 +10,6 @@ namespace Escoba.App
         public const string AnimationSpeed = "settings.animationSpeed";
         public const string HighContrast = "settings.highContrast";
         public const string LargeUi = "settings.largeUi";
+        public const string OnlineName = "online.name";
     }
 }

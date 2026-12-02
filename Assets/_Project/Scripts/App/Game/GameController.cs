@@ -23,6 +23,7 @@ namespace Escoba.App
     public sealed class GameController : MonoBehaviour
     {
         private const ulong BotRandomStream = 99UL;
+        private const float RemoteLoadSeconds = 30f;
 
         [SerializeField] private TablePresenter _table;
         [SerializeField] private RoundSummaryPanel _roundSummary;
@@ -153,6 +154,7 @@ namespace Escoba.App
                 _client.UpdateReceived += OnClientUpdate;
                 _client.CommandRejected += OnClientCommandRejected;
                 _tutorialPanel.Hide();
+                StartCoroutine(SendReadyUntilAnswered());
                 StartCoroutine(RunOnlineClient());
                 return;
             }
@@ -174,11 +176,23 @@ namespace Escoba.App
         private IPlayerController CreateController(int seat)
         {
             SeatType type = _config.Seats[seat];
+            if (_config.IsOnlineClient)
+            {
+                // El cliente solo controla su asiento: los demás los gobierna el host.
+                return type == SeatType.Human ? CreateLocalController(seat) : null;
+            }
+
             if (type == SeatType.Remote)
             {
-                // En el cliente solo se controla el asiento propio; en el host, cada par remoto tiene el suyo.
-                return _config.IsOnlineClient ? null : _host.AddRemote(PeerOfSeat(seat), seat);
+                return _host.AddRemote(PeerOfSeat(seat), seat); // Cada par remoto tiene su controlador.
             }
+
+            return CreateLocalController(seat);
+        }
+
+        private IPlayerController CreateLocalController(int seat)
+        {
+            SeatType type = _config.Seats[seat];
 
             bool isBot = _autoPlayAllSeats || type == SeatType.Bot;
             return isBot
@@ -201,6 +215,12 @@ namespace Escoba.App
 
         private void OnDestroy()
         {
+            if (_config != null && _config.IsOnline)
+            {
+                // Salir de la escena de partida (menú, pausa, fin) cierra también la conexión con la sala.
+                AppContext.LeaveOnlineSession();
+            }
+
             if (_client != null)
             {
                 _client.UpdateReceived -= OnClientUpdate;
@@ -230,6 +250,11 @@ namespace Escoba.App
 
         private IEnumerator RunGame()
         {
+            if (_host != null)
+            {
+                yield return WaitForRemotePlayers();
+            }
+
             IReadOnlyList<GameEvent> startEvents = _engine.StartGame();
             _host?.Publish(startEvents);
             yield return PlayEvents(startEvents);
@@ -396,6 +421,39 @@ namespace Escoba.App
         private int[] Scores() => Enumerable.Range(0, _engine.State.SideCount).Select(s => _engine.State.GetSide(s).Score).ToArray();
 
         private static int[] Scores(PlayerView view) => view.Sides.Select(s => s.Score).ToArray();
+
+        /// <summary>
+        /// Host: espera a que las escenas de los jugadores remotos estén cargadas antes de repartir (lo que
+        /// se publique antes se perdería). A quien no aparezca a tiempo lo sustituye un bot.
+        /// </summary>
+        private IEnumerator WaitForRemotePlayers()
+        {
+            float deadline = Time.realtimeSinceStartup + RemoteLoadSeconds;
+            while (!_host.AllRemotesReady && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
+            for (int seat = 0; seat < _controllers.Length; seat++)
+            {
+                if (_config.Seats[seat] == SeatType.Remote && !_host.IsReady(seat))
+                {
+                    Debug.LogWarning($"[Escoba] El jugador del asiento {seat} no ha cargado la partida: lo juega un bot.");
+                    ((RemoteController)_controllers[seat]).SetFallback(
+                        new AIController(BotFactory.Create(BotDifficulty.Medium), new Pcg32Random(Seed, BotRandomStream + (ulong)seat + 2)));
+                }
+            }
+        }
+
+        /// <summary>Cliente: avisa al host de que está listo hasta que este responda (puede no estar listo aún).</summary>
+        private IEnumerator SendReadyUntilAnswered()
+        {
+            while (_client != null && _client.Seat < 0 && _clientView == null)
+            {
+                _client.SendReady();
+                yield return new WaitForSecondsRealtime(1f);
+            }
+        }
 
         private void OnClientUpdate(IReadOnlyList<GameEvent> events, PlayerView view)
         {

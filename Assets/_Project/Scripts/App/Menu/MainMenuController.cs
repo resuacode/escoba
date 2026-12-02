@@ -24,7 +24,8 @@ namespace Escoba.App
         [SerializeField] private GameObject _mainPanel;
         [SerializeField] private Button _playAiButton;
         [SerializeField] private Button _playLocalButton;
-        [SerializeField] private Button[] _comingSoonButtons = new Button[0];
+        [SerializeField] private Button _playOnlineButton;
+        [SerializeField] private OnlineLobbyPanel _onlinePanel;
         [SerializeField] private Button _settingsButton;
         [SerializeField] private SettingsPanel _settingsPanel;
         [SerializeField] private Button _tutorialButton;
@@ -71,11 +72,7 @@ namespace Escoba.App
 
             _playAiButton.onClick.AddListener(() => OpenSetup(false));
             _playLocalButton.onClick.AddListener(() => OpenSetup(true));
-            foreach (Button button in _comingSoonButtons)
-            {
-                button.interactable = false;
-            }
-
+            _playOnlineButton.onClick.AddListener(OpenOnline);
             _settingsButton.onClick.AddListener(OpenSettings);
             _tutorialButton.onClick.AddListener(StartTutorial);
             _howToPlayButton.onClick.AddListener(OpenHowToPlay);
@@ -155,6 +152,13 @@ namespace Escoba.App
         {
             SetMenuVisible(false);
             _howToPlayPanel.Open(() => SetMenuVisible(true));
+        }
+
+        /// <summary>Abre "Jugar online": crear una sala o unirse con su código.</summary>
+        public void OpenOnline()
+        {
+            SetMenuVisible(false);
+            _onlinePanel.Open(() => SetMenuVisible(true));
         }
 
         /// <summary>Abre los créditos.</summary>

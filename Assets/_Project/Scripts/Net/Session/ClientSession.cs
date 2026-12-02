@@ -39,6 +39,15 @@ namespace Escoba.Net
         /// <summary>El host ha rechazado la última jugada: se puede volver a intentar.</summary>
         public event Action<CommandError> CommandRejected;
 
+        /// <summary>
+        /// Avisa al host de que este dispositivo está listo para recibir la partida. Repetir hasta que
+        /// llegue el asiento (<see cref="SeatAssigned"/>): el host puede no estar listo aún.
+        /// </summary>
+        public void SendReady()
+        {
+            _transport.Send(_hostPeerId, NetCodec.Serialize(new ReadyMessage()));
+        }
+
         /// <summary>Envía una jugada al host.</summary>
         public void SendCommand(PlayCardCommand command)
         {

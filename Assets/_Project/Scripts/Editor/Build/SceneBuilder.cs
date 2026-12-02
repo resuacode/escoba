@@ -121,7 +121,7 @@ namespace Escoba.Editor.Build
 
             Button playAi = CreateButton(main, "PlayAiButton", "menu.play_ai", new Vector2(680f, 84f));
             Button playLocal = CreateButton(main, "PlayLocalButton", "menu.play_local", new Vector2(680f, 84f));
-            Button playOnline = ComingSoonButton(main, "PlayOnlineButton", "menu.play_online");
+            Button playOnline = CreateButton(main, "PlayOnlineButton", "menu.play_online", new Vector2(680f, 84f));
             Button tutorial = CreateButton(main, "TutorialButton", "menu.tutorial", new Vector2(680f, 84f));
             Button howTo = CreateButton(main, "HowToPlayButton", "menu.how_to_play", new Vector2(680f, 84f));
             Button settingsButton = CreateButton(main, "SettingsButton", "menu.settings", new Vector2(680f, 84f));
@@ -205,13 +205,15 @@ namespace Escoba.Editor.Build
             SettingsPanel settingsPanel = BuildSettingsPanel(safe);
             HowToPlayPanel howToPlayPanel = BuildHowToPlayPanel(safe);
             CreditsPanel creditsPanel = BuildCreditsPanel(safe);
+            OnlineLobbyPanel onlinePanel = BuildOnlinePanel(safe);
 
             var controller = new GameObject("MainMenuController").AddComponent<MainMenuController>();
             SetField(controller, "_title", title.gameObject);
             SetField(controller, "_mainPanel", main.gameObject);
             SetField(controller, "_playAiButton", playAi);
             SetField(controller, "_playLocalButton", playLocal);
-            SetField(controller, "_comingSoonButtons", new Object[] { playOnline });
+            SetField(controller, "_playOnlineButton", playOnline);
+            SetField(controller, "_onlinePanel", onlinePanel);
             SetField(controller, "_tutorialButton", tutorial);
             SetField(controller, "_howToPlayButton", howTo);
             SetField(controller, "_howToPlayPanel", howToPlayPanel);
@@ -728,6 +730,113 @@ namespace Escoba.Editor.Build
         }
 
         /// <summary>Panel de créditos (texto <c>credits.body</c>). Se crea oculto.</summary>
+        /// <summary>
+        /// Panel "Jugar online": entrada (nombre, crear sala, unirse con código) y sala de espera. El
+        /// estado (conectando, errores) es común a ambas vistas.
+        /// </summary>
+        private static OnlineLobbyPanel BuildOnlinePanel(RectTransform parent)
+        {
+            Image background = CreateImage(parent, "OnlinePanel", PanelColor, RoundedSprite, true);
+            RectTransform panel = background.rectTransform;
+            Place(panel, Center, Vector2.zero, new Vector2(1640f, 960f));
+            Label(panel, "Title", "online.title", 60f, new Vector2(0f, -50f), new Vector2(1200f, 76f), Gold);
+            TextMeshProUGUI status = CreateText(panel, "Status", "online.connecting", 32f, TextAlignmentOptions.Center, Gold);
+            Place(status.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(1500f, 48f));
+
+            // Entrada
+            RectTransform entry = CreateRect("EntryView", panel);
+            Stretch(entry, 0f);
+
+            Label(entry, "NameLabel", "online.name", 34f, new Vector2(-360f, -175f), new Vector2(380f, 56f), TextLight);
+            TMP_InputField nameInput = CreateInputField(entry, "NameInput", "online.name_placeholder", new Vector2(420f, 64f), 32f);
+            Place((RectTransform)nameInput.transform, new Vector2(0.5f, 1f), new Vector2(40f, -175f), new Vector2(420f, 64f));
+
+            const float leftX = -400f;
+            Label(entry, "CreateTitle", "online.create_title", 42f, new Vector2(leftX, -265f), new Vector2(700f, 56f), Gold);
+            Button[] counts = ButtonRow(entry, "PlayerCount", new[] { (string)null, null, null }, new Vector2(leftX, -345f), new Vector2(150f, 76f), 20f);
+            for (int i = 0; i < counts.Length; i++)
+            {
+                counts[i].GetComponentInChildren<TMP_Text>().text = (i + 2).ToString();
+            }
+
+            Button[] modes = ButtonRow(entry, "Mode", new[] { "setup.mode.individual", "setup.mode.teams" }, new Vector2(leftX, -430f), new Vector2(300f, 76f), 30f);
+            var presets = new Object[3];
+            string[] presetKeys = { "setup.preset.classic21", "setup.preset.quick15", "setup.preset.long31" };
+            for (int i = 0; i < presets.Length; i++)
+            {
+                Button preset = CreateButton(entry, $"Preset{i}", presetKeys[i], new Vector2(560f, 70f), 32f);
+                Place((RectTransform)preset.transform, new Vector2(0.5f, 1f), new Vector2(leftX, -515f - (i * 80f)), new Vector2(560f, 70f));
+                presets[i] = preset;
+            }
+
+            Button create = CreateButton(entry, "CreateButton", "online.create", new Vector2(420f, 90f));
+            Place((RectTransform)create.transform, new Vector2(0.5f, 1f), new Vector2(leftX, -775f), new Vector2(420f, 90f));
+            create.image.color = Gold;
+
+            const float rightX = 400f;
+            Label(entry, "JoinTitle", "online.join_title", 42f, new Vector2(rightX, -265f), new Vector2(700f, 56f), Gold);
+            TMP_InputField codeInput = CreateInputField(entry, "CodeInput", "online.code_placeholder", new Vector2(520f, 76f), 38f);
+            Place((RectTransform)codeInput.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -360f), new Vector2(520f, 76f));
+            codeInput.characterLimit = 9;
+            Button join = CreateButton(entry, "JoinButton", "online.join", new Vector2(420f, 90f));
+            Place((RectTransform)join.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -470f), new Vector2(420f, 90f));
+            join.image.color = Gold;
+
+            Button back = CreateButton(entry, "BackButton", "common.back", new Vector2(320f, 80f));
+            Place((RectTransform)back.transform, new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(320f, 80f));
+
+            // Sala de espera
+            RectTransform room = CreateRect("RoomView", panel);
+            Stretch(room, 0f);
+            TextMeshProUGUI code = CreateText(room, "Code", "online.room_code", 80f, TextAlignmentOptions.Center, Gold);
+            Place(code.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -240f), new Vector2(1500f, 110f));
+            code.fontStyle = FontStyles.Bold;
+            TextMeshProUGUI share = CreateText(room, "ShareHint", "online.share_code", 32f, TextAlignmentOptions.Center, TextLight);
+            Place(share.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -330f), new Vector2(1400f, 48f));
+            var seatTexts = new Object[4];
+            for (int i = 0; i < seatTexts.Length; i++)
+            {
+                TextMeshProUGUI seat = CreateText(room, $"Seat{i}", null, 46f, TextAlignmentOptions.Center, TextLight);
+                Place(seat.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -430f - (i * 78f)), new Vector2(1000f, 64f));
+                seatTexts[i] = seat;
+            }
+
+            RectTransform hostControls = CreateRect("HostControls", room);
+            Stretch(hostControls, 0f);
+            TextMeshProUGUI note = CreateText(hostControls, "EmptyNote", "online.empty_note", 30f, TextAlignmentOptions.Center, TextLight);
+            Place(note.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -770f), new Vector2(1400f, 44f));
+            Button start = CreateButton(hostControls, "StartButton", "setup.start", new Vector2(360f, 96f));
+            Place((RectTransform)start.transform, new Vector2(0.5f, 0f), new Vector2(220f, 85f), new Vector2(360f, 96f));
+            start.image.color = Gold;
+
+            TextMeshProUGUI clientHint = CreateText(room, "ClientHint", "online.waiting_host", 34f, TextAlignmentOptions.Center, Gold);
+            Place(clientHint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -770f), new Vector2(1400f, 50f));
+            Button leave = CreateButton(room, "LeaveButton", "online.leave", new Vector2(360f, 96f));
+            Place((RectTransform)leave.transform, new Vector2(0.5f, 0f), new Vector2(-220f, 85f), new Vector2(360f, 96f));
+
+            var lobby = background.gameObject.AddComponent<OnlineLobbyPanel>();
+            SetField(lobby, "_entryView", entry.gameObject);
+            SetField(lobby, "_nameInput", nameInput);
+            SetField(lobby, "_codeInput", codeInput);
+            SetField(lobby, "_playerCountButtons", counts);
+            SetField(lobby, "_modeButtons", modes);
+            SetField(lobby, "_presetButtons", presets);
+            SetField(lobby, "_createButton", create);
+            SetField(lobby, "_joinButton", join);
+            SetField(lobby, "_backButton", back);
+            SetField(lobby, "_roomView", room.gameObject);
+            SetField(lobby, "_codeLabel", code.GetComponent<LocalizedText>());
+            SetField(lobby, "_shareHint", share.gameObject);
+            SetField(lobby, "_seatTexts", seatTexts);
+            SetField(lobby, "_hostControls", hostControls.gameObject);
+            SetField(lobby, "_clientHint", clientHint.gameObject);
+            SetField(lobby, "_startButton", start);
+            SetField(lobby, "_leaveButton", leave);
+            SetField(lobby, "_status", status.GetComponent<LocalizedText>());
+            background.gameObject.SetActive(false);
+            return lobby;
+        }
+
         private static CreditsPanel BuildCreditsPanel(RectTransform parent)
         {
             Image background = CreateImage(parent, "CreditsPanel", PanelColor, RoundedSprite, true);
@@ -874,17 +983,6 @@ namespace Escoba.Editor.Build
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;
             return text;
-        }
-
-        private static Button ComingSoonButton(Transform parent, string name, string key)
-        {
-            Button button = CreateButton(parent, name, key, new Vector2(680f, 84f));
-            TMP_Text label = button.GetComponentInChildren<TMP_Text>();
-            label.rectTransform.offsetMin = new Vector2(8f, 26f);
-            label.rectTransform.offsetMax = new Vector2(-8f, -2f);
-            TextMeshProUGUI soon = CreateText(button.transform, "ComingSoon", "menu.coming_soon", 24f, TextAlignmentOptions.Bottom, new Color(0.3f, 0.22f, 0.05f, 1f));
-            Stretch(soon.rectTransform, 6f);
-            return button;
         }
 
         /// <summary>Fila de botones centrada en <paramref name="center"/> (anclada arriba del padre).</summary>

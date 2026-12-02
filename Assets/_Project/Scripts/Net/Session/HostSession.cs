@@ -20,6 +20,7 @@ namespace Escoba.Net
         private readonly Dictionary<int, int> _seatOfPeer = new Dictionary<int, int>();
         private readonly Dictionary<int, RemoteController> _controllerOfSeat = new Dictionary<int, RemoteController>();
         private readonly Dictionary<int, int> _peerOfSeat = new Dictionary<int, int>();
+        private readonly HashSet<int> _ready = new HashSet<int>();
 
         public HostSession(GameEngine engine, INetworkTransport transport)
         {
@@ -31,6 +32,15 @@ namespace Escoba.Net
 
         /// <summary>Un jugador remoto se ha desconectado y su asiento queda vacante (lo cubrirá un sustituto tras el plazo).</summary>
         public event Action<int> SeatVacated;
+
+        /// <summary>Un jugador remoto ha avisado de que su escena de partida está lista (asiento).</summary>
+        public event Action<int> RemoteReady;
+
+        /// <summary>Todos los asientos remotos han avisado de que están listos para recibir la partida.</summary>
+        public bool AllRemotesReady => _ready.Count == _peerOfSeat.Count;
+
+        /// <summary>Indica si el jugador remoto de un asiento ya está listo.</summary>
+        public bool IsReady(int seat) => _ready.Contains(seat);
 
         /// <summary>Mensajes recibidos que no se han podido interpretar (diagnóstico y tests).</summary>
         public int MalformedCount { get; private set; }
@@ -126,6 +136,18 @@ namespace Escoba.Net
             if (message is LobbyHelloMessage)
             {
                 return; // Mensajes de la sala de espera: los atiende LobbyHost.
+            }
+
+            if (message is ReadyMessage)
+            {
+                // El cliente repite el aviso hasta recibir su asiento, así que se responde siempre.
+                Send(fromPeer, new SeatAssignedMessage(seat));
+                if (_ready.Add(seat))
+                {
+                    RemoteReady?.Invoke(seat);
+                }
+
+                return;
             }
 
             if (!(message is PlayCardMessage play))

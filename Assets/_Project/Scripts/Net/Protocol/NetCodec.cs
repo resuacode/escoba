@@ -23,6 +23,7 @@ namespace Escoba.Net
         private const int TagLobbyState = 6;
         private const int TagLobbyStart = 7;
         private const int TagLobbyRejected = 8;
+        private const int TagReady = 9;
 
         private const int EvRoundStarted = 1;
         private const int EvHandDealt = 2;
@@ -101,6 +102,9 @@ namespace Escoba.Net
                     w.WriteByte(TagLobbyRejected);
                     w.WriteByte((int)lobbyRejected.Error);
                     break;
+                case ReadyMessage _:
+                    w.WriteByte(TagReady);
+                    break;
                 default:
                     throw new ArgumentException("Tipo de mensaje desconocido: " + message.GetType().Name, nameof(message));
             }
@@ -157,6 +161,9 @@ namespace Escoba.Net
                     break;
                 }
 
+                case TagReady:
+                    message = new ReadyMessage();
+                    break;
                 case TagLobbyHello:
                     message = new LobbyHelloMessage(ReadName(r));
                     break;

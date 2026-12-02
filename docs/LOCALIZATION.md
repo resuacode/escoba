@@ -53,6 +53,9 @@ Norma de referencia: **Normas ortográficas e morfolóxicas do idioma galego (RA
 | Desarrollo / sonido / herramienta | **desenvolvemento**, **son**, **ferramenta** | DRAG |
 | Sí (interruptor) | **Si** / **Non** (adverbio de afirmación *si*, sin tilde; en gallego tampoco lleva tilde el pronombre *si*) | DRAG *si* (consulta 2026-11-25) |
 | Daltonismo / contraste | **daltonismo**, **contraste** ("Alto contraste (daltonismo)") | DRAG (consulta 2026-11-25) |
+| Anfitrión (host de una sala) | **anfitrión** (fem. *anfitrioa*; acepción informática: equipo que presta servizos) | DRAG *anfitrión* (consulta 2026-12-02) — https://academia.gal/dicionario/-/termo/anfitri%C3%B3n |
+| Esperar | **agardar** ("Agardando por un xogador...", con *por*) | DRAG *agardar* (consulta 2026-12-02) |
+| Sala (de partida online) | **sala** | DRAG *sala* (consulta 2026-12-02) |
 | Tutorial | **titorial** (substantivo masculino, Informática: «módulo que explica o funcionamento dun programa ou aplicación») | DRAG *titorial* (consulta 2026-11-30) — https://academia.gal/dicionario/-/termo/titorial |
 | Interfaz | **interface** (femenino: "Interface grande") | DRAG *interface* |
 | Pretéritos | **xogou, levou, deixou, fixo, gañou** (sin tiempos compuestos: "Ha ganado" → "Gañou") | formas normativas |
