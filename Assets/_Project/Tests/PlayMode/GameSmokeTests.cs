@@ -403,6 +403,46 @@ namespace Escoba.Tests.PlayMode
             Assert.That(card.Visual.anchoredPosition.y, Is.EqualTo(0f).Within(0.01f));
         }
 
+        [UnityTest]
+        public IEnumerator Scoreboard_PointsGoUp_CountsUpToTheNewScore()
+        {
+            yield return EnsureAppContext();
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy), false, 40f, c => { });
+            // Con el reparto ya pintado: el juego no vuelve a tocar el marcador hasta la jugada.
+            var table = Object.FindFirstObjectByType<TablePresenter>();
+            yield return WaitFor(() => table.IsWaitingForHuman, 20f);
+            var hud = Object.FindFirstObjectByType<HudView>();
+            string[] names = { "A", "B" };
+            hud.SetScores(names, new[] { 0, 0 });
+            Assert.That(hud.ScoreText(0), Is.EqualTo("0"));
+
+            hud.SetScores(names, new[] { 6, 0 });
+            yield return null;
+            Assert.That(int.Parse(hud.ScoreText(0)), Is.LessThan(6), "el número cuenta hacia arriba");
+            yield return new WaitForSeconds(0.8f);
+            Assert.That(hud.ScoreText(0), Is.EqualTo("6"));
+
+            hud.SetScores(names, new[] { 0, 0 });
+            Assert.That(hud.ScoreText(0), Is.EqualTo("0"), "al bajar (partida nueva) cambia al momento");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator CardTilt_DuringFlight_LeansAndEndsStraight()
+        {
+            yield return EnsureAppContext();
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy), false, 40f, c => { });
+            var table = Object.FindFirstObjectByType<TablePresenter>();
+            yield return WaitFor(() => table.IsWaitingForHuman, 20f);
+            CardView card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).First(v => v.FaceUp);
+
+            card.Tilt(10f, 0.4f);
+            yield return new WaitForSeconds(0.2f);
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(0f, card.transform.localEulerAngles.z)), Is.GreaterThan(2f), "se inclina a mitad del vuelo");
+            yield return new WaitForSeconds(0.4f);
+            Assert.That(card.transform.localRotation, Is.EqualTo(Quaternion.identity), "llega recta");
+        }
+
         private static void AssertNoMissingTexts()
         {
             foreach (TMP_Text text in Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))

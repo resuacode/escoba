@@ -222,7 +222,7 @@ Lectura: los objetivos se cumplen con margen. El nivel Fácil resulta muy débil
 | Evento | Feedback | Duración (Normal) |
 |---|---|---|
 | Reparto | Cartas vuelan del mazo a manos y mesa en secuencia | 0,08 s/carta |
-| Jugar carta | Vuelo mano → mesa con leve rotación | 0,25 s |
+| Jugar carta | Vuelo mano → mesa con leve giro (hasta 10°, hacia donde se desplaza) que termina recta (implementado) | 0,25 s |
 | Captura | Cartas capturadas se resaltan y vuelan a la baza | 0,35 s |
 | Escoba | Aviso "¡Escoba!" con rebote y latido + destellos y confeti sobre la mesa + sonido (implementado) | 1,4 s |
 | Siete de oros | La carta late, destellos dorados, sonido y aviso corto "¡Siete de oros!" (implementado) | 0,8 s |
@@ -230,7 +230,7 @@ Lectura: los objetivos se cumplen con margen. El nivel Fácil resulta muy débil
 | Fin de partida | Título con rebote; si gana un humano, destellos y 3 oleadas de confeti (implementado) | ~2 s |
 | Pasar por una carta de la mano | Ratón: la carta sube 18 px, crece un 4 % y deja la sombra abajo; táctil: igual mientras se pulsa o arrastra (implementado) | 0,1 s |
 | Turno | El marco dorado de la ficha del jugador activo late suavemente; fijo en alto contraste (implementado) | continuo |
-| Puntuación | Contador animado en el marcador | 0,5 s |
+| Puntuación | Al subir, el número del marcador cuenta hacia arriba con un latido y un clic por punto (implementado) | 0,5 s |
 - Toda animación es saltable con un toque y escala con la velocidad elegida. La lógica no espera a las animaciones (cola de eventos).
 
 ## 13. Accesibilidad

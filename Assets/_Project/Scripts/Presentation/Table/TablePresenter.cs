@@ -40,6 +40,8 @@ namespace Escoba.Presentation
         [SerializeField] private float _sideCardSpacing = -60f;
         [SerializeField] private float _rowSpacing = 16f;
         [SerializeField] private float _selectedLift = 36f;
+        [Tooltip("Giro máximo (grados) de la carta jugada durante el vuelo a la mesa.")]
+        [SerializeField] private float _playTilt = 10f;
         [SerializeField] private int _maxTableCardsPerRow = 7;
 
         [Header("Tiempos (segundos, a velocidad 1)")]
@@ -605,11 +607,23 @@ namespace Escoba.Presentation
             return ShowFace(card, from, true);
         }
 
+        /// <summary>
+        /// Leve giro de la carta jugada mientras vuela, hacia el lado al que se desplaza (si va
+        /// recta, según la carta, para que no giren todas igual).
+        /// </summary>
+        private void TiltInFlight(CardView view)
+        {
+            float dx = view.Destination.x - view.Rect.anchoredPosition.x;
+            float side = Mathf.Abs(dx) > 20f ? -Mathf.Sign(dx) : (view.Card.HasValue && view.Card.Value.Id % 2 == 0 ? 1f : -1f);
+            view.Tilt(side * _playTilt, MoveTime);
+        }
+
         private IEnumerator PlayToTable(int seat, Card card)
         {
-            TakeFromHand(seat, card);
+            CardView played = TakeFromHand(seat, card);
             _table.Add(card);
             LayoutTable(true);
+            TiltInFlight(played);
             LayoutSeat(seat, true);
             Sounds.Play(SoundCue.PlayCard, MoveTime * 0.8f);
             yield return Wait(MoveTime);
@@ -623,6 +637,7 @@ namespace Escoba.Presentation
             // La carta jugada se posa sobre las capturadas, que se resaltan un instante.
             Vector2 target = e.Captured.Select(c => _faceViews[c.Id].Rect.anchoredPosition).Aggregate(Vector2.zero, (a, b) => a + b) / e.Captured.Count;
             played.MoveTo(target + new Vector2(0f, 30f), MoveTime);
+            TiltInFlight(played);
             Sounds.Play(SoundCue.PlayCard, MoveTime * 0.8f);
             foreach (Card card in e.Captured)
             {

@@ -48,6 +48,7 @@ namespace Escoba.Presentation
         private RectTransform _rect;
         private Coroutine _move;
         private Coroutine _lift;
+        private Coroutine _tilt;
         private float _liftAmount;
         private Canvas _canvas;
 
@@ -90,6 +91,9 @@ namespace Escoba.Presentation
         /// <summary>Permite arrastrar la carta.</summary>
         public bool DragEnabled { get; set; }
 
+        /// <summary>Destino del último movimiento (o posición fijada).</summary>
+        public Vector2 Destination { get; private set; }
+
         /// <summary>Indica si está en movimiento animado.</summary>
         public bool IsMoving => _move != null;
 
@@ -104,6 +108,7 @@ namespace Escoba.Presentation
             SetHighlight(CardHighlight.None);
             SetDimmed(false);
             SetLifted(false, false);
+            StopTilt();
             DragEnabled = false;
         }
 
@@ -171,6 +176,7 @@ namespace Escoba.Presentation
         public void SnapTo(Vector2 position)
         {
             StopMove();
+            Destination = position;
             Rect.anchoredPosition = position;
         }
 
@@ -178,6 +184,7 @@ namespace Escoba.Presentation
         public void MoveTo(Vector2 position, float duration, float delay = 0f)
         {
             StopMove();
+            Destination = position;
             if (!isActiveAndEnabled || (duration <= 0f && delay <= 0f))
             {
                 Rect.anchoredPosition = position;
@@ -185,6 +192,45 @@ namespace Escoba.Presentation
             }
 
             _move = StartCoroutine(MoveRoutine(position, duration, delay));
+        }
+
+        /// <summary>
+        /// Gira la carta en vuelo: se inclina hasta <paramref name="degrees"/> a mitad del
+        /// recorrido y vuelve a quedar recta al llegar (p. ej. al jugarla a la mesa).
+        /// </summary>
+        public void Tilt(float degrees, float duration)
+        {
+            StopTilt();
+            if (isActiveAndEnabled && duration > 0f && !Mathf.Approximately(degrees, 0f))
+            {
+                _tilt = StartCoroutine(TiltRoutine(degrees, duration));
+            }
+        }
+
+        private IEnumerator TiltRoutine(float degrees, float duration)
+        {
+            float time = 0f;
+            while (time < duration)
+            {
+                time += Time.deltaTime;
+                float t = Mathf.Clamp01(time / duration);
+                transform.localRotation = Quaternion.Euler(0f, 0f, degrees * Mathf.Sin(t * Mathf.PI));
+                yield return null;
+            }
+
+            transform.localRotation = Quaternion.identity;
+            _tilt = null;
+        }
+
+        private void StopTilt()
+        {
+            if (_tilt != null)
+            {
+                StopCoroutine(_tilt);
+                _tilt = null;
+            }
+
+            transform.localRotation = Quaternion.identity;
         }
 
         /// <summary>Late una vez (crece y vuelve a su tamaño), p. ej. al capturar el siete de oros.</summary>
@@ -350,6 +396,8 @@ namespace Escoba.Presentation
         private void OnDisable()
         {
             _move = null;
+            _tilt = null;
+            transform.localRotation = Quaternion.identity;
             if (_lift != null)
             {
                 _lift = null;

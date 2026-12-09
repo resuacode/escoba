@@ -16,6 +16,10 @@ namespace Escoba.Presentation
         [SerializeField] private GameObject[] _scoreRows = new GameObject[4];
         [SerializeField] private TMP_Text[] _scoreNames = new TMP_Text[4];
         [SerializeField] private TMP_Text[] _scoreValues = new TMP_Text[4];
+        [Tooltip("Duración del contador al subir los puntos de un bando (s).")]
+        [SerializeField] private float _scoreCountDuration = 0.5f;
+        [Tooltip("Escala máxima del número en cada paso del contador.")]
+        [SerializeField] private float _scorePopScale = 1.35f;
 
         [Header("Mesa")]
         [SerializeField] private TMP_Text _target;
@@ -34,6 +38,9 @@ namespace Escoba.Presentation
         [Header("Aviso")]
         [SerializeField] private CanvasGroup _bannerGroup;
         [SerializeField] private TMP_Text _banner;
+
+        private readonly int[] _shownScores = { -1, -1, -1, -1 };
+        private readonly Coroutine[] _scoreCounters = new Coroutine[4];
 
         /// <summary>Botón de confirmar jugada.</summary>
         public Button PlayButton => _playButton;
@@ -77,8 +84,74 @@ namespace Escoba.Presentation
 
                 if (_scoreValues[i] != null)
                 {
-                    _scoreValues[i].text = i < scores.Count ? scores[i].ToString() : "0";
+                    SetScore(i, i < scores.Count ? scores[i] : 0);
                 }
+            }
+        }
+
+        /// <summary>Puntos que muestra ahora el marcador para un bando (pruebas).</summary>
+        public string ScoreText(int side) => side >= 0 && side < _scoreValues.Length && _scoreValues[side] != null ? _scoreValues[side].text : null;
+
+        /// <summary>
+        /// Si los puntos suben, el número cuenta hacia arriba con un pequeño latido por paso
+        /// (<see cref="_scoreCountDuration"/> en total); si bajan o es la primera vez, cambia al momento.
+        /// </summary>
+        private void SetScore(int side, int score)
+        {
+            if (_scoreCounters[side] != null)
+            {
+                StopCoroutine(_scoreCounters[side]);
+                _scoreCounters[side] = null;
+                _scoreValues[side].transform.localScale = Vector3.one;
+            }
+
+            int from = _shownScores[side];
+            _shownScores[side] = score;
+            if (from < 0 || score <= from || !isActiveAndEnabled || _scoreCountDuration <= 0f)
+            {
+                _scoreValues[side].text = score.ToString();
+                return;
+            }
+
+            _scoreCounters[side] = StartCoroutine(CountScore(side, from, score));
+        }
+
+        private IEnumerator CountScore(int side, int from, int to)
+        {
+            TMP_Text label = _scoreValues[side];
+            Transform target = label.transform;
+            int steps = to - from;
+            float stepTime = _scoreCountDuration / steps;
+            for (int value = from + 1; value <= to; value++)
+            {
+                label.text = value.ToString();
+                Sounds.Play(SoundCue.ScoreTick);
+                float time = 0f;
+                while (time < stepTime)
+                {
+                    time += Time.deltaTime;
+                    float t = Mathf.Clamp01(time / stepTime);
+                    target.localScale = Vector3.one * Mathf.Lerp(_scorePopScale, 1f, t * t);
+                    yield return null;
+                }
+            }
+
+            target.localScale = Vector3.one;
+            label.text = to.ToString();
+            _scoreCounters[side] = null;
+        }
+
+        private void OnDisable()
+        {
+            for (int i = 0; i < _scoreCounters.Length; i++)
+            {
+                if (_scoreCounters[i] != null && _scoreValues[i] != null)
+                {
+                    _scoreValues[i].text = _shownScores[i].ToString();
+                    _scoreValues[i].transform.localScale = Vector3.one;
+                }
+
+                _scoreCounters[i] = null;
             }
         }
 
