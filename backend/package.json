@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Worker de Cloudflare con el ranking ELO de Escoba (sin cuentas ni datos personales).",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "ban": "node scripts/ban.mjs ban",
