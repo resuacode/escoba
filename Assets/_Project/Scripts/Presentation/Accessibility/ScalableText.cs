@@ -31,7 +31,24 @@ namespace Escoba.Presentation
             AccessibilityOptions.Changed -= Apply;
         }
 
-        private void Apply()
+        /// <summary>
+        /// Cambia el tamaño base (sin escala de accesibilidad) y vuelve a aplicar la escala; lo usa
+        /// <see cref="OrientationLayout"/> cuando un texto cambia de tamaño al girar la pantalla.
+        /// </summary>
+        public void SetBaseSize(float size)
+        {
+            Capture();
+            if (_baseAutoSize)
+            {
+                _baseMax = size;
+                _baseMin = Mathf.Min(_baseMin, size);
+            }
+
+            _baseSize = size;
+            Apply();
+        }
+
+        private void Capture()
         {
             if (!_captured)
             {
@@ -42,7 +59,11 @@ namespace Escoba.Presentation
                 _baseMax = _text.fontSizeMax;
                 _captured = true;
             }
+        }
 
+        private void Apply()
+        {
+            Capture();
             float scale = AccessibilityOptions.TextScale;
             if (scale <= 1.001f)
             {

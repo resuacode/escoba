@@ -118,7 +118,7 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0
 
 ## M7 — Interfaz vertical (móvil en portrait)
 Diseño y decisiones en [PORTRAIT_UI.md](PORTRAIT_UI.md): giro libre en cualquier momento (también en mitad de la partida), mesa vertical para 2, 3 y 4 jugadores, Android y web.
-- [ ] **Fase 1 · Base**: `ScreenOrientationWatcher` + `UiOrientationRules` (histéresis), `SafeCanvasScaler` con referencia 1080×1920, `OrientationLayout` y ayudante `Portrait(...)` en `SceneBuilder`, giro a vertical en Android y plantilla WebGL a ventana completa; tests EditMode
+- [x] **Fase 1 · Base**: `ScreenOrientationWatcher` + `UiOrientationRules` (histéresis), `SafeCanvasScaler` con referencia 1080×1920, `OrientationLayout` y ayudante `Portrait(...)` en `SceneBuilder`, giro a vertical en Android y plantilla WebGL a ventana completa; tests EditMode. Hecho 2026-12-09; el diseño vertical se activa escena a escena (`_portraitSupported` del vigía) a partir de la fase 2
 - [ ] **Fase 2 · Mesa 2 jugadores**: `TableLayoutProfile` por orientación (cartas de 220 px, 4 por fila en la mesa), marcador, fichas, mazo, indicaciones y botones recolocados; partida bot-vs-bot en vertical
 - [ ] **Fase 3 · Mesa 3-4 jugadores**: `SeatLayout` vertical (rivales en fila arriba: `TopLeft`/`Top`/`TopRight`), fichas compactas, marcador desplegable, parejas
 - [ ] **Fase 4 · Giro en mitad de la partida**: `TablePresenter.Relayout()` (cartas en vuelo a su nuevo destino, selección conservada, arrastre cancelado), superposiciones (pase, resumen, fin, pausa, tutorial, avisos); tests de giro durante reparto y captura

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <!--
+      Plantilla de Escoba: el juego ocupa toda la ventana (también en móvil, en horizontal o en
+      vertical) y se redimensiona al girar o cambiar el tamaño; la interfaz decide su diseño según
+      el ancho y el alto (ScreenOrientationWatcher). Sin barra ni logotipos de Unity.
+    -->
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: {{{ BACKGROUND_COLOR }}};
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #unity-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        outline: none;
+        background: {{{ BACKGROUND_COLOR }}};
+      }
+      #loading {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(60vw, 420px);
+        text-align: center;
+        font-family: Georgia, "Times New Roman", serif;
+        color: #f4e3b0;
+      }
+      #loading h1 {
+        margin: 0 0 18px;
+        font-size: clamp(28px, 7vw, 56px);
+        letter-spacing: 0.08em;
+        text-shadow: 0 3px 0 #1d140c;
+      }
+      #progress {
+        height: 18px;
+        border: 3px solid #c9973a;
+        background: #2b1d12;
+        box-shadow: 0 0 0 3px #1d140c;
+        image-rendering: pixelated;
+      }
+      #progress-fill {
+        width: 0%;
+        height: 100%;
+        background: #e8c25a;
+      }
+      #error {
+        margin-top: 16px;
+        font-family: sans-serif;
+        font-size: 14px;
+        color: #ffb3a0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">
+      <h1>{{{ PRODUCT_NAME }}}</h1>
+      <div id="progress"><div id="progress-fill"></div></div>
+      <div id="error"></div>
+    </div>
+    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script>
+      var canvas = document.querySelector("#unity-canvas");
+      var loading = document.querySelector("#loading");
+      var fill = document.querySelector("#progress-fill");
+
+      createUnityInstance(canvas, {
+        arguments: [],
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+        workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        // El tamaño del canvas sigue al de la ventana (matchWebGLToCanvasSize por defecto) y la
+        // resolución usa devicePixelRatio para que se vea nítido en pantallas de alta densidad.
+      }, function (progress) {
+        fill.style.width = (100 * progress) + "%";
+      }).then(function (unityInstance) {
+        loading.style.display = "none";
+        canvas.focus();
+      }).catch(function (message) {
+        document.querySelector("#error").textContent = message;
+      });
+    </script>
+  </body>
+</html>

@@ -956,6 +956,40 @@ namespace Escoba.Editor.Build
 
         private static Vector2 Center => new Vector2(0.5f, 0.5f);
 
+        /// <summary>
+        /// Da a <paramref name="rect"/> una colocación vertical distinta: la horizontal es la que tiene
+        /// ahora. <see cref="ScreenOrientationWatcher"/> aplica una u otra al girar la pantalla.
+        /// </summary>
+        private static OrientationLayout Portrait(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size, float fontSize = 0f)
+        {
+            RectLayout portrait = RectLayout.From(rect);
+            portrait.AnchorMin = portrait.AnchorMax = portrait.Pivot = anchor;
+            portrait.AnchoredPosition = position;
+            portrait.SizeDelta = size;
+            portrait.FontSize = fontSize;
+            return Portrait(rect, portrait);
+        }
+
+        /// <summary>Variante con la colocación vertical completa (anclas estiradas, oculto…).</summary>
+        private static OrientationLayout Portrait(RectTransform rect, RectLayout portrait)
+        {
+            RectLayout landscape = RectLayout.From(rect);
+            landscape.Visible = rect.gameObject.activeSelf;
+            if (portrait.FontSize > 0f && rect.TryGetComponent(out TMP_Text text))
+            {
+                landscape.FontSize = text.fontSize;
+            }
+
+            OrientationLayout layout = rect.GetComponent<OrientationLayout>();
+            if (layout == null)
+            {
+                layout = rect.gameObject.AddComponent<OrientationLayout>();
+            }
+
+            layout.EditorConfigure(landscape, portrait);
+            return layout;
+        }
+
         private static Scene NewScene() => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         private static void Save(Scene scene, string name)
@@ -991,7 +1025,11 @@ namespace Escoba.Editor.Build
             var scaler = canvasObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             scaler.referenceResolution = ReferenceResolution;
-            canvasObject.AddComponent<SafeCanvasScaler>();
+            // Orientación de la interfaz (horizontal/vertical); el escalado elige diseño de referencia
+            // según ella. El diseño vertical se activa escena a escena (_portraitSupported, hito M7).
+            var watcher = canvasObject.AddComponent<ScreenOrientationWatcher>();
+            var safeScaler = canvasObject.AddComponent<SafeCanvasScaler>();
+            SetField(safeScaler, "_watcher", watcher);
             canvasObject.AddComponent<GraphicRaycaster>();
 
             // Fondo de mesa opcional (Art/Table/table_background.png): cubre toda la pantalla,

@@ -11,11 +11,16 @@ namespace Escoba.Presentation
     /// queda en los bordes, donde se anclan marcador, menú y créditos.
     /// Sustituye al modo "Scale With Screen Size" (que con mezcla 0,5 dejaba menos de 1080 de alto
     /// en pantallas panorámicas y pegaba los botones a los bordes).
+    /// En vertical (<see cref="ScreenOrientationWatcher"/>) usa el diseño de referencia 1080×1920.
     /// </summary>
     [RequireComponent(typeof(CanvasScaler))]
     public sealed class SafeCanvasScaler : MonoBehaviour
     {
         [SerializeField] private Vector2 _referenceResolution = new Vector2(1920f, 1080f);
+        [SerializeField] private Vector2 _portraitReferenceResolution = new Vector2(1080f, 1920f);
+
+        [Tooltip("Orientación de la interfaz; sin él se usa siempre el diseño horizontal.")]
+        [SerializeField] private ScreenOrientationWatcher _watcher;
 
         [Tooltip("Margen mínimo (unidades de referencia) entre el diseño y el borde de la zona segura.")]
         [SerializeField, Min(0f)] private float _margin = 24f;
@@ -23,9 +28,16 @@ namespace Escoba.Presentation
         private CanvasScaler _scaler;
         private Rect _lastSafe;
         private Vector2Int _lastScreen;
+        private UiOrientation _lastOrientation;
 
         /// <summary>Margen mínimo en unidades de referencia.</summary>
         public float Margin => _margin;
+
+        /// <summary>Diseño de referencia de <paramref name="orientation"/>.</summary>
+        public Vector2 ReferenceFor(UiOrientation orientation)
+        {
+            return orientation == UiOrientation.Portrait ? _portraitReferenceResolution : _referenceResolution;
+        }
 
         /// <summary>
         /// Factor de escala para que <paramref name="reference"/> + 2·<paramref name="margin"/>
@@ -52,22 +64,28 @@ namespace Escoba.Presentation
 
         private void Update()
         {
-            if (_lastSafe != Screen.safeArea || _lastScreen.x != Screen.width || _lastScreen.y != Screen.height)
+            if (_lastSafe != Screen.safeArea || _lastScreen.x != Screen.width || _lastScreen.y != Screen.height
+                || _lastOrientation != CurrentOrientation)
             {
                 Apply();
             }
         }
 
+        private UiOrientation CurrentOrientation => _watcher != null ? _watcher.Current : UiOrientation.Landscape;
+
         private void Apply()
         {
             _lastSafe = Screen.safeArea;
             _lastScreen = new Vector2Int(Screen.width, Screen.height);
+            _lastOrientation = CurrentOrientation;
             if (_scaler == null)
             {
                 return;
             }
 
-            _scaler.scaleFactor = Mathf.Max(0.01f, ComputeScale(_lastSafe.size, _referenceResolution, _margin));
+            Vector2 reference = ReferenceFor(_lastOrientation);
+            _scaler.referenceResolution = reference;
+            _scaler.scaleFactor = Mathf.Max(0.01f, ComputeScale(_lastSafe.size, reference, _margin));
         }
     }
 }

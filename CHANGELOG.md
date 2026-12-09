@@ -5,6 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ## [Unreleased]
 
 ### Added
+- **Base de la interfaz vertical (M7, fase 1)**: `ScreenOrientationWatcher` decide horizontal/vertical por ancho y alto con histéresis del 5 % (`UiOrientationRules`; no usa `Screen.orientation`), aplica las colocaciones de cada `OrientationLayout` (anclas, posición, tamaño, visibilidad y tamaño de letra) y avisa con `Changed`. `SafeCanvasScaler` usa el diseño de referencia 1080×1920 en vertical. `SceneBuilder.Portrait(...)` declara la colocación vertical de un elemento. De momento ninguna escena activa el diseño vertical, así que todo se sigue viendo como hasta ahora.
+- **Plantilla web propia** (`Assets/WebGLTemplates/Escoba`): el juego ocupa toda la ventana del navegador (también en móvil, en cualquier orientación) y se redimensiona al girar; barra de carga con los colores del juego y sin logotipos de Unity.
 - **Contador animado en el marcador**: cuando un bando suma puntos, su número cuenta hacia arriba en 0,5 s con un latido y un clic por punto (`HudView`); si baja (partida nueva) cambia al momento.
 - **Giro de la carta al jugarla**: vuela a la mesa inclinándose hasta 10° hacia donde se desplaza y llega recta (`CardView.Tilt`).
 - **Nuevo aspecto visual (tema de partida de cartas tradicional)**: tapete con grano y viñeta, paneles con marco de madera y filete dorado, botones de papel con bisel (normal/encima/pulsado/desactivado), botón principal dorado, opciones elegidas con doble filete dorado (no solo color), campos, deslizadores y adornos bajo los títulos. Todo en pixel art 9‑slice a la misma escala que las cartas (×3), generado por código (`Escoba/Build/Generate UI Sprites`, `Art/UI/*.png`, sustituibles a mano).
@@ -14,6 +16,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - Sombra bajo todas las cartas; el marco del jugador en turno late suavemente (fijo en alto contraste); la etiqueta de los botones se hunde al pulsar.
 
 ### Changed
+- Android permite girar a vertical (rotación automática: horizontal en los dos sentidos y vertical).
 - `MainMenuController`, `OnlineLobbyPanel` y `SettingsPanel` marcan la opción elegida con `UiTheme.MarkChoice` en lugar de colores propios.
 - Prefab de carta: `HitArea` (toque) + `Shadow` + `Visual` (`Highlight`, `Face`, `Shade`).
 - `Art/Table/table_background.png` existe ya (tapete generado); puede sustituirse por uno dibujado a mano.
