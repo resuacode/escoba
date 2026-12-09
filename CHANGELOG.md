@@ -4,6 +4,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Unreleased]
 
+## [0.7.0-beta.2] - 2026-12-09
+
+### Added
+- **Sustitución por bots al abandonar** (partidas online): si se va un humano y quedan al menos dos (`AbandonmentPolicy`), un bot Medio ocupa su asiento y la partida continúa con un aviso en la mesa; si no, la partida termina como antes. Host y clientes aplican la misma regla. Sin revancha cuando hay un asiento sustituido.
+- **Cálculo de ELO** en Core (`EloCalculator`, `RatedPlayer`): ELO inicial 1000, K = 32 por comparación entre bandos con humanos (más rivales, más puntos; proporcional a la diferencia de nivel), media del bando en parejas, los bots no puntúan, quien abandona pierde contra todos y nunca gana, y su compañero no pierde. Aún no se guarda ni se muestra (siguiente paso: almacén local y backend).
+- **ELO local de principio a fin** (partidas online): `RatingProfile` guarda nivel, identificador anónimo y secreto del dispositivo; el nivel y el identificador viajan por la sala (`LobbyHello/State/Start`) y se muestran junto al nombre; al terminar se aplica el resultado y se muestra «Nivel ELO: antes → después (±n)». Si el jugador se va, se echa o cierra la aplicación, se cobra la penalización por abandono (al salir de la partida o, como tarde, al volver a abrir el juego). Se pierde la conexión: sin cambios. La revancha parte de los niveles actualizados. Solo puntúan partidas con al menos dos bandos con humanos.
+- **Backend de ranking** preparado (`backend/`, Cloudflare Worker + D1, gratuito y sin cuentas): ELO en servidor por identificador anónimo, partidas cerradas por consenso de los informes de los jugadores (`MatchReport`), lista de baneos y pruebas con `node --test` (workflow `backend.yml`). El juego solo lo usa si se rellena `Rating Backend Url` en `GameSettings`; sin URL, el ELO queda en el dispositivo. Pasos de puesta en marcha en `backend/README.md`.
+
+### Changed
+- El protocolo de sala lleva ahora nivel e identificador por jugador (no es compatible con la 0.7.0-beta.1: hay que actualizar todos los clientes). `ClientSession` avisa de cada abandono con el evento `SeatAbandoned`; `Interrupted` queda para la marcha del host y la pérdida de conexión. `HostSession` deja de enviar actualizaciones al asiento vacante.
+
 ## [0.7.0-beta.1] - 2026-12-03
 
 ### Added — M6: red (base)

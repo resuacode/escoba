@@ -105,7 +105,7 @@ Carpeta `Assets/_Project/Scripts/Net/`, namespace `Escoba.Net` (C# puro). Funcio
 | `RemoteController` | `IPlayerController` del asiento remoto: el bucle de partida del host lo usa como a cualquier otro. Guarda una jugada adelantada si el cliente responde antes de que el host la pida; `SetFallback` lo sustituye por un bot al abandonar |
 | `HiddenHandDealtEvent` (Core) | Versión pública de `HandDealtEvent`: a los demás jugadores solo les llega cuántas cartas se reparten. Solo la emite `HostSession`; la mesa la anima igual |
 | `MatchAuditLog` / `MatchAuditor` | Verificación sin servidor: el host registra semilla y jugadas y se compromete con la semilla (hash) antes de repartir; al terminar las revela y cada cliente reproduce la partida con `GameEngine` y la compara con los eventos que recibió (`EventFilter` comparte el filtrado con `HostSession.Publish`) |
-| `ClientSession` | Lado cliente sin motor: recibe asiento, eventos y vista (`UpdateReceived`), envía jugadas, solo acepta mensajes del host; `RematchStarted` (revancha) e `Interrupted` avisan si abandona alguien o se pierde la conexión (`MatchInterruption`: política actual, partida sin ganador y vuelta al menú) |
+| `ClientSession` | Lado cliente sin motor: recibe asiento, eventos y vista (`UpdateReceived`), envía jugadas, solo acepta mensajes del host; `RematchStarted` (revancha) e `Interrupted` (se va el host o se pierde la conexión) y `SeatAbandoned` (se va otro jugador: `AbandonmentPolicy` decide si un bot Medio ocupa su asiento o la partida termina) |
 
 Decisiones:
 - El host **no** tiene un bucle propio: lo ejecuta el mismo que PvE y hot-seat y llama a `HostSession.Publish` tras cada `Apply`. Las vistas del cliente se comparan con el motor igual que `TablePresenter.FindInconsistency`.
@@ -118,6 +118,12 @@ Decisiones:
 - **App**: `OnlineLobbyPanel` (panel «Jugar online» del menú: nombre, crear sala con tamaño/parejas/reglas, unirse con código, sala de espera) y `AppContext.OnlineSession` (la conexión de Photon sobrevive al cambio de escena y se cierra al salir de la partida). El panel lo genera `SceneBuilder.BuildOnlinePanel`.
 - Verificado contra Photon Cloud (región eu): prueba de integración explícita (`PhotonIntegrationTests`, no corre en CI) y, a mano, **tres procesos de la build de Windows** en modo headless (host, explorador de salas y cliente): el cliente encuentra al host, entra en el lobby con su asiento y la sala aparece en el listado con sus datos. Dos runners en un mismo proceso exigen el modo multipar y no funcionó dentro del Test Runner. **No verificado todavía**: una partida completa entre dos jugadores reales y el comportamiento en WebGL.
 - Pendiente (M6): partida rápida (emparejamiento automático) y reconexión.
+
+## ELO y backend de ranking (M6)
+- **Core** (`Core/Rating`, C# puro): `EloCalculator` (inicial 1000, K 32 por comparación entre bandos con humanos; parejas por media; bots fuera; quien abandona pierde y nunca gana, su compañero no pierde), `RatedPlayer`, `AbandonmentPolicy` (con ≥2 humanos restantes un bot Medio ocupa el asiento) y `PlayerIds` (GUID anónimo de 32 hex).
+- **App** (`App/Rating`): `RatingProfile` (nivel, identificador y secreto del dispositivo en `ISettingsStore`; anota la penalización por abandono al empezar y la cobra si la partida no termina, incluso tras cerrar la app), `MatchRating` (asientos puntuables de una partida; la usa `GameController`) y `RatingBackendClient` (HTTP con `UnityWebRequest`; inactivo si `GameSettings.RatingBackendUrl` está vacía).
+- **Sala**: el nivel y el identificador de cada jugador viajan en `LobbyHello/State/Start` (saneados al recibirlos); la revancha parte de los niveles ya actualizados.
+- **Backend** (`backend/`, Cloudflare Worker + D1, gratuito, sin cuentas): guarda el ELO por identificador, puntúa una partida cuando coinciden los informes de todos los humanos que siguen en ella (`MatchReport`, con el compromiso de semilla del host como identificador de partida) y sirve la lista de baneos. Ver `backend/README.md`.
 
 ## Localización (propia, JSON)
 - `Assets/_Project/Localization/<idioma>.json` (`TextAsset`), formato `{ "language", "entries": [{ "key", "value" }] }` leído con `JsonUtility`.

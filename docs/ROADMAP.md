@@ -1,6 +1,6 @@
 # Roadmap
 
-Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0.7.0-beta.1)** · Última actualización: 2026-12-02
+Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0.7.0-beta.2)** · Última actualización: 2026-12-09
 
 ## M0 — Setup del proyecto
 - [x] CLAUDE.md, skills de proyecto y `.mcp.json`
@@ -104,6 +104,11 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0
 - [x] Nombres: solo letras latinas y cifras, filtro de palabras ofensivas y ajuste para ocultar nombres ajenos (2026-12-02)
 - [ ] Baneos remotos sin backend: identificador estable por dispositivo y lista de baneados en un JSON de GitHub Pages (decisión: sin servidor dedicado ni cuentas)
 - [x] Desconexión: la partida se interrumpe sin ganador y se avisa al resto (`MatchInterruption`, `AbandonedMessage`) (2026-12-02)
-- [ ] Abandono con consecuencias: dar la partida por perdida a quien abandona (ranking/ELO) y, con más de 2 jugadores, sustituirlo por un bot Medio sin efecto en el ELO (`RemoteController.SetFallback` ya existe)
+- [x] Con más de 2 jugadores, el que abandona se sustituye por un bot Medio si quedan al menos dos humanos (`AbandonmentPolicy`) (2026-12-03)
+- [x] Cálculo de ELO en Core: inicial 1000, K 32 por par de bandos, parejas por media, bots fuera, abandono = derrota (`EloCalculator`) (2026-12-03)
+- [x] ELO local: perfil guardado, intercambio de nivel e identificador en la sala, resultado y penalización por abandono (también si se cierra la app) y nota en pantalla (2026-12-09)
+- [x] Backend de ranking escrito y probado en local (`backend/`: Worker + D1, consenso de informes, baneos); cliente HTTP en el juego (2026-12-09)
+- [ ] Desplegar el backend (cuenta de Cloudflare, `backend/README.md`), poner la URL en `GameSettings` y probarlo con dos jugadores
+- [ ] Cliente: pedir los niveles al backend al entrar en la sala (hoy se declaran) y consultar `/v1/bans` para no admitir baneados
 - [ ] Reconexión y reinicio de ronda si cae el Master Client
 - [x] Menús online y textos es/gl/en (gallego revisado con el DRAG: anfitrión, agardar, sala) (2026-12-02)
