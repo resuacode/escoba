@@ -1,6 +1,6 @@
 # Roadmap
 
-Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0.7.0-beta.2)** · Última actualización: 2026-12-09
+Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0.7.0-beta.3)** · Última actualización: 2026-12-09
 
 ## M0 — Setup del proyecto
 - [x] CLAUDE.md, skills de proyecto y `.mcp.json`

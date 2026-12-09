@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Unreleased]
 
+## [0.7.0-beta.3] - 2026-12-09
+
 ### Added
 - **Nivel verificado**: al arrancar, el juego adopta el nivel que guarda el backend, y el host de una sala sustituye el nivel declarado por cada jugador por el verificado (`LobbyHost.SetVerifiedRating`).
 - **Baneos remotos**: el cliente descarga `/v1/bans` (`BanList`) y no deja crear ni unirse a salas con un identificador baneado; el host rechaza a baneados (`LobbyError.Banned`); el backend no puntúa partidas con baneados. Se gestionan con `npm run ban`/`unban` en `backend/`. Textos `online.error.banned` en es/gl/en.
