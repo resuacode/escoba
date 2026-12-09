@@ -198,8 +198,8 @@ namespace Escoba.Tests.EditMode
 
                         foreach (OrientationLayout layout in scaler.GetComponentsInChildren<OrientationLayout>(true))
                         {
-                            Assert.That(layout.Portrait.SizeDelta != Vector2.zero || layout.Portrait.AnchorMin != layout.Portrait.AnchorMax,
-                                Is.True, $"{sceneName}/{layout.name}: colocación vertical vacía");
+                            Assert.That(layout.Portrait.Equals(default(RectLayout)), Is.False, $"{sceneName}/{layout.name}: colocación vertical vacía");
+                            Assert.That(layout.Landscape.Equals(default(RectLayout)), Is.False, $"{sceneName}/{layout.name}: colocación horizontal vacía");
                         }
                     }
                 }

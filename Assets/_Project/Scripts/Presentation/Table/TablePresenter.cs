@@ -32,17 +32,13 @@ namespace Escoba.Presentation
         [Tooltip("Capa de partículas (escoba, siete de oros). Opcional.")]
         [SerializeField] private UiParticles _effects;
 
-        [Header("Tamaños (unidades del Canvas de referencia 1920×1080)")]
-        [SerializeField] private float _cardHeight = 180f;
-        [SerializeField] private float _opponentCardHeight = 110f;
-        [SerializeField] private float _cardSpacing = 14f;
-        [SerializeField] private float _opponentCardSpacing = -30f;
-        [SerializeField] private float _sideCardSpacing = -60f;
-        [SerializeField] private float _rowSpacing = 16f;
-        [SerializeField] private float _selectedLift = 36f;
+        [Header("Tamaños por orientación (unidades del Canvas de referencia)")]
+        [SerializeField] private TableLayoutProfile _landscapeLayout = TableLayoutProfile.Landscape;
+        [SerializeField] private TableLayoutProfile _portraitLayout = TableLayoutProfile.Portrait;
+        [Tooltip("Orientación de la interfaz; sin él se usa siempre el perfil horizontal.")]
+        [SerializeField] private ScreenOrientationWatcher _orientation;
         [Tooltip("Giro máximo (grados) de la carta jugada durante el vuelo a la mesa.")]
         [SerializeField] private float _playTilt = 10f;
-        [SerializeField] private int _maxTableCardsPerRow = 7;
 
         [Header("Tiempos (segundos, a velocidad 1)")]
         [SerializeField] private float _dealInterval = 0.08f;
@@ -56,6 +52,7 @@ namespace Escoba.Presentation
 
         private readonly Dictionary<int, CardView> _faceViews = new Dictionary<int, CardView>();
         private float _lastHoverSound = -1f;
+        private bool _relayoutPending;
         private readonly List<Card> _viewerHand = new List<Card>();
         private readonly List<Card> _table = new List<Card>();
         private List<CardView>[] _backs = new List<CardView>[0];
@@ -92,6 +89,14 @@ namespace Escoba.Presentation
 
         private int PlayerCount => _rules.PlayerCount;
 
+        /// <summary>Orientación con la que se colocan las cartas.</summary>
+        public UiOrientation Orientation => _orientation != null ? _orientation.Current : UiOrientation.Landscape;
+
+        /// <summary>Tamaños de la orientación actual.</summary>
+        public TableLayoutProfile Layout => Orientation == UiOrientation.Portrait ? _portraitLayout : _landscapeLayout;
+
+        private float CardHeight => Layout.CardHeight;
+
         private float MoveTime => _moveDuration / Mathf.Max(0.01f, Speed);
 
         private float DealTime => _dealInterval / Mathf.Max(0.01f, Speed);
@@ -120,6 +125,52 @@ namespace Escoba.Presentation
             _hud.UndoButton.onClick.RemoveListener(OnUndoClicked);
             _hud.UndoButton.onClick.AddListener(OnUndoClicked);
             ClearTable();
+        }
+
+        /// <summary>
+        /// Vuelve a colocar al momento todas las cartas con las anclas y el perfil de la
+        /// orientación actual. Se llama sola al girar la pantalla (al final del fotograma, cuando
+        /// el Canvas ya tiene su escala nueva).
+        /// </summary>
+        public void Relayout()
+        {
+            if (_rules == null || _skin == null || !IsSceneAlive())
+            {
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            LayoutAll(false);
+        }
+
+        private void OnEnable()
+        {
+            if (_orientation != null)
+            {
+                _orientation.Changed += OnOrientationChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_orientation != null)
+            {
+                _orientation.Changed -= OnOrientationChanged;
+            }
+        }
+
+        private void OnOrientationChanged(UiOrientation orientation)
+        {
+            _relayoutPending = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (_relayoutPending)
+            {
+                _relayoutPending = false;
+                Relayout();
+            }
         }
 
         /// <summary>Nombre visible de un asiento.</summary>
@@ -519,7 +570,7 @@ namespace Escoba.Presentation
             }
 
             view.gameObject.SetActive(true);
-            view.Bind(_skin, card, faceUp, _cardHeight);
+            view.Bind(_skin, card, faceUp, CardHeight);
             view.transform.SetAsLastSibling();
             view.SnapTo(position);
             return view;
@@ -529,7 +580,7 @@ namespace Escoba.Presentation
         {
             CardView back = Instantiate(_cardPrefab, _cardLayer);
             back.name = "Hidden card";
-            back.Bind(_skin, null, false, _opponentCardHeight);
+            back.Bind(_skin, null, false, Layout.OpponentCardHeight);
             back.SnapTo(position);
             return back;
         }
@@ -594,7 +645,7 @@ namespace Escoba.Presentation
                 CardView own = _faceViews[card.Id];
                 own.DragEnabled = false;
                 own.SetFaceUp(true);
-                own.SetHeight(_cardHeight);
+                own.SetHeight(CardHeight);
                 own.transform.SetAsLastSibling();
                 return own;
             }
@@ -743,31 +794,33 @@ namespace Escoba.Presentation
 
             int slot = SlotOf(seat);
             bool vertical = SeatLayout.IsVertical(slot);
+            TableLayoutProfile layout = Layout;
             float step = vertical
-                ? _opponentCardHeight + _sideCardSpacing
-                : CardWidth(_opponentCardHeight) + _opponentCardSpacing;
+                ? layout.OpponentCardHeight + layout.SideCardSpacing
+                : CardWidth(layout.OpponentCardHeight) + layout.OpponentCardSpacing;
             List<CardView> backs = _backs[seat];
             Vector2[] slots = Row(backs.Count, LayerPosition(_handAnchors[slot]), step, vertical);
             for (int i = 0; i < backs.Count; i++)
             {
+                backs[i].SetHeight(layout.OpponentCardHeight);
                 Place(backs[i], slots[i], animate, stagger * i);
             }
         }
 
         private void LayoutViewerHand(bool animate, float stagger = 0f)
         {
-            float width = CardWidth(_cardHeight);
-            Vector2[] slots = Row(_viewerHand.Count, LayerPosition(_handAnchors[SeatLayout.Bottom]), width + _cardSpacing, false);
+            float width = CardWidth(CardHeight);
+            Vector2[] slots = Row(_viewerHand.Count, LayerPosition(_handAnchors[SeatLayout.Bottom]), width + Layout.CardSpacing, false);
             for (int i = 0; i < _viewerHand.Count; i++)
             {
                 Vector2 slot = slots[i];
                 if (_selection != null && _selection.SelectedCard == _viewerHand[i])
                 {
-                    slot.y += _selectedLift;
+                    slot.y += Layout.SelectedLift;
                 }
 
                 CardView view = _faceViews[_viewerHand[i].Id];
-                view.SetHeight(_cardHeight);
+                view.SetHeight(CardHeight);
                 Place(view, slot, animate, stagger * i);
             }
         }
@@ -780,17 +833,18 @@ namespace Escoba.Presentation
                 return;
             }
 
-            int perRow = Mathf.Max(1, _maxTableCardsPerRow);
-            int rows = Mathf.CeilToInt(count / (float)perRow);
-            float height = rows > 2 ? _cardHeight * 2f / 3f : _cardHeight;
+            TableLayoutProfile layout = Layout;
+            int perRow = Mathf.Max(1, layout.MaxTableCardsPerRow);
+            int rows = layout.TableRows(count);
+            float height = layout.TableCardHeight(rows);
             float width = CardWidth(height);
             Vector2 center = LayerPosition(_tableAnchor);
             int index = 0;
             for (int row = 0; row < rows; row++)
             {
                 int inRow = Mathf.Min(perRow, count - index);
-                float y = center.y + ((((rows - 1) / 2f) - row) * (height + _rowSpacing));
-                Vector2[] slots = Row(inRow, new Vector2(center.x, y), width + _cardSpacing, false);
+                float y = center.y + ((((rows - 1) / 2f) - row) * (height + layout.RowSpacing));
+                Vector2[] slots = Row(inRow, new Vector2(center.x, y), width + Layout.CardSpacing, false);
                 for (int i = 0; i < inRow; i++, index++)
                 {
                     CardView view = _faceViews[_table[index].Id];
@@ -857,7 +911,7 @@ namespace Escoba.Presentation
                 _faceViews[card.Id].SetHighlight(highlight);
                 if (_selection.SelectedCard == card)
                 {
-                    // La seleccionada ya sube entera (_selectedLift): sin elevación extra.
+                    // La seleccionada ya sube entera (SelectedLift del perfil): sin elevación extra.
                     _faceViews[card.Id].SetLifted(false);
                 }
             }

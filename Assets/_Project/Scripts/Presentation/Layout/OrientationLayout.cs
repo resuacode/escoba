@@ -32,6 +32,11 @@ namespace Escoba.Presentation
         {
             RectLayout layout = For(orientation);
             layout.ApplyTo((RectTransform)transform);
+            if (TryGetComponent(out ScalableButton button))
+            {
+                button.SetBasePosition(layout.AnchoredPosition);
+            }
+
             if (layout.FontSize > 0f && TryGetComponent(out TMP_Text text))
             {
                 if (TryGetComponent(out ScalableText scalable))

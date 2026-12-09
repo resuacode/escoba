@@ -80,7 +80,7 @@ sequenceDiagram
 | `TablePresenter` | Presentation | Reproduce eventos con animaciones (corrutinas) sobre un modelo visual propio alimentado solo con eventos públicos y la mano local; `FindInconsistency(view)` lo compara con el motor tras cada jugada (error en consola si difiere). Gestiona la interacción humana. |
 | `PlaySelection` | Presentation | Lógica pura de la selección (candidatas, suma, confirmación, jugada rápida); testeada en EditMode. |
 | `CardView`, `HudView`, `SeatPanelView`, `RoundSummaryPanel`, `GameOverPanel`, `PassScreenPanel`, `SafeArea` | Presentation | Vistas uGUI. |
-| `ScreenOrientationWatcher`, `UiOrientationRules`, `OrientationLayout`, `RectLayout` | Presentation | Orientación de la interfaz (horizontal/vertical) y doble colocación de los elementos; ver [PORTRAIT_UI.md](PORTRAIT_UI.md). |
+| `ScreenOrientationWatcher`, `UiOrientationRules`, `OrientationLayout`, `RectLayout`, `TableLayoutProfile` | Presentation | Orientación de la interfaz (horizontal/vertical) y doble colocación de los elementos; ver [PORTRAIT_UI.md](PORTRAIT_UI.md). |
 | `SeatLayout` | Presentation | Hueco de pantalla de cada asiento respecto al que mira (abajo/derecha/arriba/izquierda). |
 | `MatchConfig`, `SeatType`, `PlayerNaming` | App | Asientos humano/IA, nombres elegidos, parejas y nombres visibles. |
 | `SetupSelection`, `SetupPreferences` | App | Estado del panel "Nueva partida" y su persistencia por modo (`ISettingsStore`). |

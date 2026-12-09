@@ -54,7 +54,7 @@ Plan del hito **M7**: que el juego se vea y se juegue bien con el móvil en vert
 │   └───────────────┘   │   filas
 │ Baralla 30            │
 │ Indicación / suma     │   Mano propia abajo,    Marcador: barra compacta
-│     ▭   ▭   ▭         │   cartas de 220 px      arriba (desplegable para ver
+│     ▭   ▭   ▭         │   cartas de 240 px      arriba (desplegable para ver
 │ [Ti]  Desfacer Xogar  │                         todos los bandos)
 └───────────────────────┘
 ```

@@ -33,6 +33,11 @@ namespace Escoba.Editor.Build
         private static readonly Vector2[] SeatPanelPositions = { new Vector2(-470f, -430f), new Vector2(820f, -230f), new Vector2(-470f, 430f), new Vector2(-820f, 230f) };
         private static readonly string[] SlotNames = { "Bottom", "Right", "Top", "Left" };
 
+        // En vertical (referencia 1080×1920). De momento solo los huecos de 2 jugadores (abajo y
+        // arriba); los laterales se recolocan en la fase 3 del hito M7.
+        private static readonly Vector2?[] PortraitHandPositions = { new Vector2(0f, -500f), null, new Vector2(0f, 520f), null };
+        private static readonly Vector2?[] PortraitSeatPanelPositions = { new Vector2(-380f, -790f), null, new Vector2(-380f, 740f), null };
+
         [MenuItem("Escoba/Build/Rebuild All (assets + scenes)")]
         public static void RebuildAll()
         {
@@ -269,7 +274,9 @@ namespace Escoba.Editor.Build
             // Zona de mesa (también es la zona donde soltar cartas arrastradas).
             Image tableArea = CreateImage(safe, "TableArea", Color.white, Theme.TableSlot);
             Place(tableArea.rectTransform, Center, new Vector2(0f, 20f), new Vector2(1000f, 440f));
+            Portrait(tableArea.rectTransform, Center, new Vector2(0f, 110f), new Vector2(1000f, 640f));
             RectTransform tableAnchor = Anchor(safe, "TableAnchor", new Vector2(0f, 20f));
+            Portrait(tableAnchor, Center, new Vector2(0f, 110f), Vector2.zero);
 
             // Mazo (abajo a la izquierda)
             Vector2 deckPosition = new Vector2(-820f, -330f);
@@ -280,14 +287,33 @@ namespace Escoba.Editor.Build
             Place(deckLabel.rectTransform, Center, deckPosition + new Vector2(0f, 115f), new Vector2(220f, 44f));
             TextMeshProUGUI deckCount = CreateText(safe, "DeckCount", null, 34f, TextAlignmentOptions.Center, TextLight);
             Place(deckCount.rectTransform, Center, deckPosition + new Vector2(0f, -118f), new Vector2(200f, 50f));
+            // En vertical, a la izquierda de la mano propia.
+            Vector2 portraitDeck = new Vector2(-430f, -500f);
+            Portrait(deckAnchor, Center, portraitDeck, Vector2.zero);
+            Portrait(deckBack.rectTransform, Center, portraitDeck, new Vector2(126f, 180f));
+            Portrait(deckLabel.rectTransform, Center, portraitDeck + new Vector2(0f, 115f), new Vector2(220f, 44f));
+            Portrait(deckCount.rectTransform, Center, portraitDeck + new Vector2(0f, -118f), new Vector2(200f, 50f));
 
             // Huecos de asiento: ancla de mano + ficha (nombre, baza, escobas, repartidor, turno)
             var handAnchors = new Object[4];
             var seatPanels = new Object[4];
             for (int slot = 0; slot < 4; slot++)
             {
-                handAnchors[slot] = Anchor(safe, $"HandAnchor_{SlotNames[slot]}", HandPositions[slot]);
-                seatPanels[slot] = BuildSeatPanel(safe, $"SeatPanel_{SlotNames[slot]}", SeatPanelPositions[slot]);
+                RectTransform handAnchor = Anchor(safe, $"HandAnchor_{SlotNames[slot]}", HandPositions[slot]);
+                SeatPanelView seatPanel = BuildSeatPanel(safe, $"SeatPanel_{SlotNames[slot]}", SeatPanelPositions[slot]);
+                if (PortraitHandPositions[slot] is Vector2 portraitHand)
+                {
+                    Portrait(handAnchor, Center, portraitHand, Vector2.zero);
+                }
+
+                if (PortraitSeatPanelPositions[slot] is Vector2 portraitPanel)
+                {
+                    var panelRect = (RectTransform)seatPanel.transform;
+                    Portrait(panelRect, Center, portraitPanel, panelRect.sizeDelta);
+                }
+
+                handAnchors[slot] = handAnchor;
+                seatPanels[slot] = seatPanel;
             }
 
             // Capa de cartas (por encima de la mesa y por debajo del HUD)
@@ -321,14 +347,19 @@ namespace Escoba.Editor.Build
             // Indicaciones y botones de jugada
             TextMeshProUGUI hint = CreateText(safe, "Hint", null, 30f, TextAlignmentOptions.Center, TextLight);
             Place(hint.rectTransform, Center, new Vector2(0f, -248f), new Vector2(1100f, 50f));
+            Portrait(hint.rectTransform, Center, new Vector2(0f, -250f), new Vector2(1000f, 50f));
             TextMeshProUGUI sum = CreateText(safe, "Sum", null, 34f, TextAlignmentOptions.Center, Gold);
             Place(sum.rectTransform, Center, new Vector2(420f, -330f), new Vector2(240f, 56f));
+            Portrait(sum.rectTransform, Center, new Vector2(400f, -500f), new Vector2(200f, 56f));
             Button undo = CreateButton(safe, "UndoButton", "game.undo", new Vector2(220f, 84f), 36f);
             Place((RectTransform)undo.transform, Center, new Vector2(580f, -470f), new Vector2(220f, 84f));
             LargeButton(undo, new Vector2(-80f, 10f));
+            // En vertical, abajo a la derecha, a la altura del pulgar.
+            Portrait((RectTransform)undo.transform, Center, new Vector2(150f, -800f), new Vector2(220f, 84f));
             Button play = CreateButton(safe, "PlayButton", "game.play", new Vector2(220f, 84f), 36f);
             Place((RectTransform)play.transform, Center, new Vector2(820f, -470f), new Vector2(220f, 84f));
             LargeButton(play, new Vector2(-30f, 10f));
+            Portrait((RectTransform)play.transform, Center, new Vector2(390f, -800f), new Vector2(220f, 84f));
             MakePrimary(play);
             Button menu = CreateButton(safe, "MenuButton", "game.menu", new Vector2(180f, 70f), 32f);
             Place((RectTransform)menu.transform, new Vector2(0f, 1f), new Vector2(110f, -55f), new Vector2(180f, 70f));
@@ -338,6 +369,7 @@ namespace Escoba.Editor.Build
             // Aviso grande
             Image bannerBackground = CreateImage(safe, "Banner", Color.white, PanelSprite);
             Place(bannerBackground.rectTransform, Center, new Vector2(0f, 20f), new Vector2(1100f, 200f));
+            Portrait(bannerBackground.rectTransform, Center, new Vector2(0f, 110f), new Vector2(1000f, 200f));
             CanvasGroup bannerGroup = bannerBackground.gameObject.AddComponent<CanvasGroup>();
             bannerGroup.blocksRaycasts = false;
             TextMeshProUGUI bannerText = CreateText(bannerBackground.transform, "Text", null, 90f, TextAlignmentOptions.Center, Gold);
@@ -391,6 +423,7 @@ namespace Escoba.Editor.Build
             SetField(table, "_deckAnchor", deckAnchor);
             SetField(table, "_hud", hud);
             SetField(table, "_effects", effects);
+            SetField(table, "_orientation", safe.GetComponentInParent<ScreenOrientationWatcher>());
 
             var controller = new GameObject("GameController").AddComponent<GameController>();
             SetField(controller, "_table", table);

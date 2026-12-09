@@ -376,6 +376,77 @@ namespace Escoba.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Portrait_TwoPlayers_BotGameEndsWithoutErrors()
+        {
+            yield return EnsureAppContext();
+            GameController controller = null;
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, 2), true, 40f, c => controller = c);
+            Object.FindFirstObjectByType<ScreenOrientationWatcher>().ForceOrientation(UiOrientation.Portrait);
+
+            yield return WaitFor(() => controller.State != null && controller.State.Phase == GamePhase.GameOver, GameTimeoutSeconds);
+            Assert.That(controller.State.Phase, Is.EqualTo(GamePhase.GameOver), $"semilla {controller.Seed}: la partida no terminó a tiempo");
+            Assert.That(Object.FindFirstObjectByType<TablePresenter>().Orientation, Is.EqualTo(UiOrientation.Portrait));
+        }
+
+        [UnityTest]
+        public IEnumerator Portrait_TwoPlayers_CardsAndControlsFitWithoutOverlapping()
+        {
+            yield return EnsureAppContext();
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, 2), false, 40f, c => { });
+            var watcher = Object.FindFirstObjectByType<ScreenOrientationWatcher>();
+            watcher.ForceOrientation(UiOrientation.Portrait);
+            var table = Object.FindFirstObjectByType<TablePresenter>();
+            yield return WaitFor(() => table.IsWaitingForHuman, 20f);
+            Assert.That(table.IsWaitingForHuman, Is.True);
+            CardView[] cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).Where(v => v.gameObject.activeInHierarchy).ToArray();
+            yield return WaitFor(() => cards.All(v => !v.IsMoving), 5f);
+            yield return null;
+
+            Rect safe = ScreenRect(Object.FindFirstObjectByType<SafeArea>().transform);
+            Rect tableArea = ScreenRect(GameObject.Find("TableArea").transform);
+            var controls = new[] { "PlayButton", "UndoButton", "MenuButton", "Scoreboard", "SeatPanel_Bottom", "SeatPanel_Top", "DeckBack" }
+                .Select(name => (name, rect: ScreenRect(GameObject.Find(name).transform))).ToArray();
+
+            Assert.That(Contains(safe, tableArea), Is.True, "la mesa cabe en la zona segura");
+            foreach ((string name, Rect rect) in controls)
+            {
+                Assert.That(Contains(safe, rect), Is.True, $"{name} cabe en la zona segura");
+            }
+
+            Assert.That(cards.Length, Is.GreaterThan(0));
+            foreach (CardView card in cards)
+            {
+                Rect rect = ScreenRect(card.Rect);
+                string label = card.Card.HasValue ? card.Card.Value.ToString() : "dorso";
+                Assert.That(Contains(safe, rect), Is.True, $"{label} cabe en la zona segura");
+                Assert.That(Contains(tableArea, rect) || !rect.Overlaps(tableArea), Is.True, $"{label}: o está en la mesa o fuera de ella");
+                foreach ((string name, Rect control) in controls)
+                {
+                    Assert.That(rect.Overlaps(control), Is.False, $"{label} pisa {name}");
+                }
+            }
+
+            // Volver a horizontal recoloca la mesa con el perfil de siempre.
+            watcher.ForceOrientation(UiOrientation.Landscape);
+            yield return null;
+            Assert.That(table.Layout.MaxTableCardsPerRow, Is.EqualTo(TableLayoutProfile.Landscape.MaxTableCardsPerRow));
+        }
+
+        private static Rect ScreenRect(Transform transform)
+        {
+            var corners = new Vector3[4];
+            ((RectTransform)transform).GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+        }
+
+        private static bool Contains(Rect outer, Rect inner)
+        {
+            const float tolerance = 0.5f;
+            return inner.xMin >= outer.xMin - tolerance && inner.yMin >= outer.yMin - tolerance
+                && inner.xMax <= outer.xMax + tolerance && inner.yMax <= outer.yMax + tolerance;
+        }
+
+        [UnityTest]
         public IEnumerator CardHover_PointerEnterExit_LiftsVisualOnly()
         {
             yield return EnsureAppContext();

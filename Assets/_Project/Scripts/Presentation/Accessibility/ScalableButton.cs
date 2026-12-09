@@ -30,7 +30,18 @@ namespace Escoba.Presentation
             AccessibilityOptions.Changed -= Apply;
         }
 
-        private void Apply()
+        /// <summary>
+        /// Cambia la posición base (sin el desplazamiento de la interfaz grande) y vuelve a aplicar;
+        /// lo usa <see cref="OrientationLayout"/> al recolocar el botón tras girar la pantalla.
+        /// </summary>
+        public void SetBasePosition(Vector2 position)
+        {
+            Capture();
+            _basePosition = position;
+            Apply();
+        }
+
+        private void Capture()
         {
             if (!_captured)
             {
@@ -38,6 +49,11 @@ namespace Escoba.Presentation
                 _basePosition = _rect.anchoredPosition;
                 _captured = true;
             }
+        }
+
+        private void Apply()
+        {
+            Capture();
 
             bool large = AccessibilityOptions.LargeUi;
             _rect.localScale = Vector3.one * (large ? _largeScale : 1f);
