@@ -195,6 +195,7 @@
     { "key": "online.error.need_player", "value": "At least one more player is needed" },
     { "key": "online.error.bad_name", "value": "That name is not allowed" },
     { "key": "online.left.player", "value": "{0} left the game" },
+    { "key": "online.left.replaced", "value": "{0} left. A bot takes their seat" },
     { "key": "online.left.host", "value": "The host left the game" },
     { "key": "online.left.connection", "value": "The connection to the room was lost" },
     { "key": "online.left.detail", "value": "The game is over, with no winner." },

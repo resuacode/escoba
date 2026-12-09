@@ -65,22 +65,19 @@ namespace Escoba.Tests.EditMode
         public void Host_Abandon_TellsTheKickedPlayerAndTheOthers()
         {
             var match = new OnlineMatchHarness(Rules(3), 63);
-            var kicked = new List<MatchInterruption>();
-            var other = new List<MatchInterruption>();
+            var kicked = new List<int>();
+            var other = new List<int>();
             var vacated = new List<int>();
-            match.Clients[1].Interrupted += kicked.Add;
-            match.Clients[2].Interrupted += other.Add;
+            match.Clients[1].SeatAbandoned += kicked.Add;
+            match.Clients[2].SeatAbandoned += other.Add;
             match.Host.SeatVacated += vacated.Add;
 
             match.Host.Abandon(1);
             match.Network.DeliverAll();
 
             Assert.That(vacated, Is.EqualTo(new[] { 1 }));
-            Assert.That(kicked.Count, Is.EqualTo(1));
-            Assert.That(kicked[0].Seat, Is.EqualTo(1));
-            Assert.That(other.Count, Is.EqualTo(1));
-            Assert.That(other[0].Reason, Is.EqualTo(InterruptionReason.PlayerAbandoned));
-            Assert.That(other[0].Seat, Is.EqualTo(1));
+            Assert.That(kicked, Is.EqualTo(new[] { 1 }));
+            Assert.That(other, Is.EqualTo(new[] { 1 }));
         }
 
         [Test]

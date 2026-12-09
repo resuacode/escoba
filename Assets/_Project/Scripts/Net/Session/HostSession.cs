@@ -230,6 +230,7 @@ namespace Escoba.Net
             if (_seatOfPeer.TryGetValue(peerId, out int seat))
             {
                 _seatOfPeer.Remove(peerId);
+                _peerOfSeat.Remove(seat); // La partida puede seguir con un bot: no se le envía nada más.
                 _ready.Remove(seat);
                 _rematch.Remove(seat);
                 byte[] notice = NetCodec.Serialize(new AbandonedMessage(seat));

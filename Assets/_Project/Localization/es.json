@@ -195,6 +195,7 @@
     { "key": "online.error.need_player", "value": "Hace falta al menos otro jugador" },
     { "key": "online.error.bad_name", "value": "Ese nombre no está permitido" },
     { "key": "online.left.player", "value": "{0} ha abandonado la partida" },
+    { "key": "online.left.replaced", "value": "{0} ha abandonado. Un bot ocupa su lugar" },
     { "key": "online.left.host", "value": "El anfitrión ha abandonado la partida" },
     { "key": "online.left.connection", "value": "Se ha perdido la conexión con la sala" },
     { "key": "online.left.detail", "value": "La partida se da por terminada, sin ganador." },

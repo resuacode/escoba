@@ -195,6 +195,7 @@
     { "key": "online.error.need_player", "value": "Fai falta polo menos outro xogador" },
     { "key": "online.error.bad_name", "value": "Ese nome non está permitido" },
     { "key": "online.left.player", "value": "{0} abandonou a partida" },
+    { "key": "online.left.replaced", "value": "{0} abandonou. Un bot ocupa o seu lugar" },
     { "key": "online.left.host", "value": "O anfitrión abandonou a partida" },
     { "key": "online.left.connection", "value": "Perdeuse a conexión coa sala" },
     { "key": "online.left.detail", "value": "A partida dáse por terminada, sen gañador." },

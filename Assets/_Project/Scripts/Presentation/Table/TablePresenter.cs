@@ -136,6 +136,12 @@ namespace Escoba.Presentation
             _hud.SetTurn(Localization.Get("game.your_turn_timer", seconds));
         }
 
+        /// <summary>Aviso breve sobre la mesa (p. ej. «X se ha ido: lo sustituye un bot»).</summary>
+        public void ShowNotice(string text, float seconds = 3.5f)
+        {
+            StartCoroutine(_hud.ShowBanner(text, seconds));
+        }
+
         public void ShowThinking(int seat)
         {
             _hud.SetTurn(Localization.Get("game.thinking", SeatName(seat)));

@@ -59,6 +59,7 @@ namespace Escoba.App
         private bool _keepOnlineSession;
         private bool _localWantsRematch;
         private bool _rematchBlocked;
+        private readonly HashSet<int> _vacatedSeats = new HashSet<int>();
         private Coroutine _countdown;
         private MatchAuditLog _audit;
         private AuditResult? _auditResult;
@@ -124,7 +125,7 @@ namespace Escoba.App
                 if (_config.IsOnline)
                 {
                     _host = new HostSession(_engine, _config.Online.Transport);
-                    _host.SeatVacated += OnSeatVacated;
+                    _host.SeatVacated += OnSeatLeft;
                     _host.RematchRequested += OnRemoteRematchRequested;
                     _audit = new MatchAuditLog(Seed, NewAuditSalt());
                 }
@@ -170,6 +171,7 @@ namespace Escoba.App
                 _client.UpdateReceived += OnClientUpdate;
                 _client.CommandRejected += OnClientCommandRejected;
                 _client.Interrupted += OnInterrupted;
+                _client.SeatAbandoned += OnSeatLeft;
                 _client.RematchStarted += OnRematchStarted;
                 _client.AuditCompleted += OnAuditCompleted;
                 _tutorialPanel.Hide();
@@ -195,8 +197,50 @@ namespace Escoba.App
         /// <summary>Última interrupción de una partida online (null si no ha habido; para tests y para el futuro ranking).</summary>
         public MatchInterruption? Interruption { get; private set; }
 
-        private void OnSeatVacated(int seat) =>
-            OnInterrupted(new MatchInterruption(InterruptionReason.PlayerAbandoned, seat));
+        /// <summary>Asientos de humanos que se han ido de la partida (para tests y para el futuro ranking).</summary>
+        public IReadOnlyCollection<int> VacatedSeats => _vacatedSeats;
+
+        /// <summary>
+        /// Un humano (no el host) se va. Si quedan al menos dos humanos (<see cref="AbandonmentPolicy"/>), un
+        /// bot Medio ocupa su asiento y la partida continúa; si no, termina como una interrupción.
+        /// </summary>
+        private void OnSeatLeft(int seat)
+        {
+            if (IsGameOver || Interruption.HasValue || (_client != null && seat == _localSeat))
+            {
+                // Terminada la partida, o expulsado por inactividad: para este jugador se acaba.
+                OnInterrupted(new MatchInterruption(InterruptionReason.PlayerAbandoned, seat));
+                return;
+            }
+
+            if (_config.Seats[seat] == SeatType.Bot || !_vacatedSeats.Add(seat))
+            {
+                return;
+            }
+
+            _rematchBlocked = true; // Con un asiento sustituido ya no hay revancha con los mismos jugadores.
+            if (!AbandonmentPolicy.CanContinue(HumansRemaining()))
+            {
+                OnInterrupted(new MatchInterruption(InterruptionReason.PlayerAbandoned, seat));
+                return;
+            }
+
+            if (_host != null && _controllers[seat] is RemoteController remote)
+            {
+                remote.SetFallback(new AIController(
+                    BotFactory.Create(BotDifficulty.Medium), new Pcg32Random(Seed, BotRandomStream + (ulong)seat + 60UL)));
+            }
+
+            string who = _seatNames != null && seat < _seatNames.Length ? _seatNames[seat] : string.Empty;
+            _table.ShowNotice(Localization.Get("online.left.replaced", who));
+        }
+
+        private int HumansRemaining() =>
+            Enumerable.Range(0, _config.PlayerCount).Count(s => _config.Seats[s] != SeatType.Bot && !_vacatedSeats.Contains(s));
+
+        /// <summary>Indica si el asiento lo juega todavía un humano remoto (no un bot sustituto).</summary>
+        private bool IsLiveRemote(int seat) =>
+            _config.Seats[seat] == SeatType.Remote && !_vacatedSeats.Contains(seat);
 
         private void OnHostConnectionLost() =>
             OnInterrupted(new MatchInterruption(InterruptionReason.ConnectionLost, -1));
@@ -302,7 +346,7 @@ namespace Escoba.App
             // Dejar de escuchar antes de cerrar la sala: irse uno mismo no es una interrupción.
             if (_host != null)
             {
-                _host.SeatVacated -= OnSeatVacated;
+                _host.SeatVacated -= OnSeatLeft;
                 _host.RematchRequested -= OnRemoteRematchRequested;
                 _host.Detach();
                 _config.Online.Transport.ConnectionLost -= OnHostConnectionLost;
@@ -313,6 +357,7 @@ namespace Escoba.App
                 _client.UpdateReceived -= OnClientUpdate;
                 _client.CommandRejected -= OnClientCommandRejected;
                 _client.Interrupted -= OnInterrupted;
+                _client.SeatAbandoned -= OnSeatLeft;
                 _client.RematchStarted -= OnRematchStarted;
                 _client.AuditCompleted -= OnAuditCompleted;
                 _client.Detach();
@@ -385,7 +430,7 @@ namespace Escoba.App
                 {
                     yield return PassDeviceTo(seat);
                 }
-                else if (_config.Seats[seat] == SeatType.Remote)
+                else if (IsLiveRemote(seat))
                 {
                     _table.ShowThinking(seat); // Un humano remoto decide a su ritmo: sin retardo artificial.
                 }
@@ -396,7 +441,7 @@ namespace Escoba.App
                 }
 
                 PlayCardCommand command = null;
-                bool remote = _config.Seats[seat] == SeatType.Remote;
+                bool remote = IsLiveRemote(seat);
                 float turnSeconds = _config.IsOnline ? AppContext.Settings.OnlineTurnSeconds : 0f;
                 bool timed = turnSeconds > 0f && (remote || controller.IsLocalHuman);
                 float deadline = Time.realtimeSinceStartup + turnSeconds + (remote ? RemoteTurnGraceSeconds : 0f);
@@ -422,9 +467,11 @@ namespace Escoba.App
                     command = AutoPlay(seat);
                     if (remote && ++_idleStrikes[seat] >= AppContext.Settings.OnlineIdleStrikes)
                     {
-                        _host.Abandon(seat);
-                        OnInterrupted(new MatchInterruption(InterruptionReason.PlayerAbandoned, seat));
-                        yield break;
+                        _host.Abandon(seat); // Dispara SeatVacated: un bot ocupa el sitio o la partida termina.
+                        if (Interruption.HasValue)
+                        {
+                            yield break;
+                        }
                     }
                 }
                 else if (remote)
@@ -687,6 +734,12 @@ namespace Escoba.App
                 _config.IsOnline ? (Action)RequestOnlineRematch : Rematch,
                 GoToMenu,
                 humanWon);
+            if (_rematchBlocked)
+            {
+                _gameOver.SetRematchState(Localization.Get("gameover.rematch_unavailable"), false);
+            }
+
+
             ShowAuditNote(); // Si el host ya reveló la partida mientras se animaba el final.
         }
 

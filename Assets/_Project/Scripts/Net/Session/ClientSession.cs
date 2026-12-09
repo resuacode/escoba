@@ -45,10 +45,16 @@ namespace Escoba.Net
         public event Action<CommandError> CommandRejected;
 
         /// <summary>
-        /// La partida no puede continuar: abandona un jugador o el host, o se pierde la conexión. Se
-        /// lanza como mucho una vez.
+        /// La partida no puede continuar: se va el host o se pierde la conexión. Se lanza como mucho una vez.
         /// </summary>
         public event Action<MatchInterruption> Interrupted;
+
+        /// <summary>
+        /// Un jugador (no el host) se ha ido de la partida; el argumento es su asiento. Quien escucha decide,
+        /// con <see cref="Escoba.Core.AbandonmentPolicy"/>, si un bot ocupa su sitio o la partida termina.
+        /// Se lanza una vez por cada aviso del host.
+        /// </summary>
+        public event Action<int> SeatAbandoned;
 
         /// <summary>El host anuncia la revancha: hay que volver a cargar la partida.</summary>
         public event Action RematchStarted;
@@ -61,6 +67,9 @@ namespace Escoba.Net
 
         /// <summary>El host ha revelado la partida y ya se ha reproducido para comprobarla.</summary>
         public event Action<AuditResult> AuditCompleted;
+
+        /// <summary>Compromiso de semilla recibido del host (null si aún no ha llegado): identifica la partida.</summary>
+        public byte[] Commitment => _commitment;
 
         /// <summary>Deja de escuchar al transporte (al salir de la partida).</summary>
         public void Detach()
@@ -157,7 +166,7 @@ namespace Escoba.Net
                     RematchStarted?.Invoke();
                     break;
                 case AbandonedMessage abandoned:
-                    Interrupt(new MatchInterruption(InterruptionReason.PlayerAbandoned, abandoned.Seat));
+                    SeatAbandoned?.Invoke(abandoned.Seat);
                     break;
                 case LobbyStateMessage _:
                 case LobbyStartMessage _:
