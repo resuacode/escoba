@@ -62,5 +62,15 @@ namespace Escoba.Tests.EditMode
             Assert.That(SeatLayout.IsVertical(SeatLayout.Top), Is.False);
             Assert.That(SeatLayout.IsVertical(SeatLayout.Bottom), Is.False);
         }
+
+        [Test]
+        public void IsVertical_Portrait_RivalHandsAlwaysInARow()
+        {
+            for (int slot = 0; slot < SeatLayout.SlotCount; slot++)
+            {
+                Assert.That(SeatLayout.IsVertical(slot, UiOrientation.Portrait), Is.False, $"hueco {slot}");
+                Assert.That(SeatLayout.IsVertical(slot, UiOrientation.Landscape), Is.EqualTo(SeatLayout.IsVertical(slot)), $"hueco {slot}");
+            }
+        }
     }
 }

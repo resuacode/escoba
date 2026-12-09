@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 ### Added
 - **Base de la interfaz vertical (M7, fase 1)**: `ScreenOrientationWatcher` decide horizontal/vertical por ancho y alto con histéresis del 5 % (`UiOrientationRules`; no usa `Screen.orientation`), aplica las colocaciones de cada `OrientationLayout` (anclas, posición, tamaño, visibilidad y tamaño de letra) y avisa con `Changed`. `SafeCanvasScaler` usa el diseño de referencia 1080×1920 en vertical. `SceneBuilder.Portrait(...)` declara la colocación vertical de un elemento. De momento ninguna escena activa el diseño vertical, así que todo se sigue viendo como hasta ahora.
 - **Mesa vertical para 2 jugadores (M7, fase 2)**: con el móvil en vertical, rival y su ficha arriba, mesa de 4 cartas por fila en el centro, mano propia más grande (240) abajo con el mazo a su izquierda y la suma a su derecha, y tu ficha y los botones Deshacer/Jugar abajo, a la altura del pulgar. Tamaños por orientación en `TableLayoutProfile`; `TablePresenter.Relayout()` recoloca las cartas al girar. Aún desactivada en la escena hasta completar las superposiciones (fase 4).
+- **Mesa vertical para 3 y 4 jugadores (M7, fase 3)**: los rivales van en fila arriba (izquierda, enfrente y derecha), cada uno con su ficha encima de su mano en fila; el marcador pasa a ser una barra de tres líneas junto al botón Menú con los bandos repartiéndose el ancho (nombres de pareja enteros).
 - **Plantilla web propia** (`Assets/WebGLTemplates/Escoba`): el juego ocupa toda la ventana del navegador (también en móvil, en cualquier orientación) y se redimensiona al girar; barra de carga con los colores del juego y sin logotipos de Unity.
 - **Contador animado en el marcador**: cuando un bando suma puntos, su número cuenta hacia arriba en 0,5 s con un latido y un clic por punto (`HudView`); si baja (partida nueva) cambia al momento.
 - **Giro de la carta al jugarla**: vuela a la mesa inclinándose hasta 10° hacia donde se desplaza y llega recta (`CardView.Tilt`).
@@ -17,6 +18,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 - Sombra bajo todas las cartas; el marco del jugador en turno late suavemente (fijo en alto contraste); la etiqueta de los botones se hunde al pulsar.
 
 ### Changed
+- `OrientationLayout` solo activa o desactiva un elemento si su visibilidad cambia entre orientaciones (antes, al girar, podía volver a mostrar botones que el HUD había ocultado) y puede encender componentes solo en vertical.
 - Android permite girar a vertical (rotación automática: horizontal en los dos sentidos y vertical).
 - `MainMenuController`, `OnlineLobbyPanel` y `SettingsPanel` marcan la opción elegida con `UiTheme.MarkChoice` en lugar de colores propios.
 - Prefab de carta: `HitArea` (toque) + `Shadow` + `Visual` (`Highlight`, `Face`, `Shade`).

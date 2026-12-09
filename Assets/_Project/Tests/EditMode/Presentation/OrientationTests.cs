@@ -141,6 +141,37 @@ namespace Escoba.Tests.EditMode
         }
 
         [Test]
+        public void Apply_SameVisibilityInBoth_LeavesActiveStateToItsController()
+        {
+            GameObject go = Create("UndoButton", typeof(RectTransform));
+            RectLayout landscape = RectLayout.From((RectTransform)go.transform);
+            RectLayout portrait = landscape;
+            portrait.AnchoredPosition = new Vector2(0f, -800f);
+            var layout = go.AddComponent<OrientationLayout>();
+            layout.EditorConfigure(landscape, portrait);
+            go.SetActive(false);
+
+            layout.Apply(UiOrientation.Portrait);
+            Assert.That(go.activeSelf, Is.False, "lo ocultó su controlador y sigue oculto");
+            Assert.That(((RectTransform)go.transform).anchoredPosition, Is.EqualTo(new Vector2(0f, -800f)));
+        }
+
+        [Test]
+        public void Apply_PortraitOnlyBehaviours_EnabledOnlyInPortrait()
+        {
+            GameObject go = Create("ScoreRows", typeof(RectTransform));
+            var group = go.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            RectLayout landscape = RectLayout.From((RectTransform)go.transform);
+            var layout = go.AddComponent<OrientationLayout>();
+            layout.EditorConfigure(landscape, landscape, group);
+
+            layout.Apply(UiOrientation.Portrait);
+            Assert.That(group.enabled, Is.True);
+            layout.Apply(UiOrientation.Landscape);
+            Assert.That(group.enabled, Is.False);
+        }
+
+        [Test]
         public void ForceOrientation_AppliesLayoutsIncludingInactiveAndNotifies()
         {
             GameObject canvas = Create("Canvas", typeof(RectTransform));

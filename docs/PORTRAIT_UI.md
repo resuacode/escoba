@@ -48,22 +48,23 @@ Plan del hito **M7**: que el juego se vea y se juegue bien con el móvil en vert
 │ Menú      Marcador ▸  │   ─────────────         ─────────────────────────
 │  [Rival]  ▭▭▭         │   Rival arriba          Rivales en fila arriba:
 │                       │   (ficha + mano)        izquierda · frente · derecha,
-│   ┌───────────────┐   │                         cada uno con ficha compacta
-│   │  ▭ ▭ ▭ ▭      │   │   Mesa: 4 cartas        y su mano en abanico
-│   │  ▭ ▭ ▭        │   │   por fila, hasta 3     pequeño (dorsos de 70 px)
+│   ┌───────────────┐   │                         cada uno con su ficha
+│   │  ▭ ▭ ▭ ▭      │   │   Mesa: 4 cartas        y su mano en fila
+│   │  ▭ ▭ ▭        │   │   por fila, hasta 3     (dorsos de 110 px)
 │   └───────────────┘   │   filas
 │ Baralla 30            │
 │ Indicación / suma     │   Mano propia abajo,    Marcador: barra compacta
-│     ▭   ▭   ▭         │   cartas de 240 px      arriba (desplegable para ver
-│ [Ti]  Desfacer Xogar  │                         todos los bandos)
+│     ▭   ▭   ▭         │   cartas de 240 px      arriba, tres líneas con
+│ [Ti]  Desfacer Xogar  │                         los bandos en fila
 └───────────────────────┘
 ```
 
-- `SeatLayout.SlotOf(seat, viewer, players, orientation)`: en vertical, los asientos 3 y 4 ocupan huecos nuevos (`TopLeft`, `TopRight`) en lugar de `Left` y `Right`. La mano de los rivales va siempre en fila horizontal y nunca en columna.
+- En vertical, los huecos `Right` y `Left` de `SeatLayout` se colocan arriba a la derecha y arriba a la izquierda, con `Top` en el centro (sus anclas y fichas cambian con `OrientationLayout`; la asignación de asientos no cambia). `SeatLayout.IsVertical(slot, orientation)` devuelve falso en vertical: la mano de los rivales va siempre en fila. Cada rival lleva su ficha encima de su mano.
 - `TablePresenter` toma los tamaños de un perfil por orientación (`TableLayoutProfile`):
   - altura de carta propia y de rival;
   - separaciones;
   - cartas por fila en la mesa: 7 en horizontal y 4 en vertical.
+- El marcador es una barra de tres líneas junto al botón Menú: objetivo y ronda; turno; y los bandos en fila, repartiéndose el ancho (`HorizontalLayoutGroup` activo solo en vertical).
 - El marcador, las fichas de asiento, el mazo, la indicación, la suma y los botones de jugada se recolocan con `OrientationLayout`.
 - Los botones de jugada van abajo, a la altura del pulgar, y miden 48 dp o más.
 
@@ -125,7 +126,7 @@ Plan del hito **M7**: que el juego se vea y se juegue bien con el móvil en vert
 
 1. **Base**: watcher, reglas de orientación, escalado doble, `OrientationLayout`, ajustes de Android y plantilla WebGL. Tests.
 2. **Mesa vertical para 2 jugadores**: perfil de mesa, recolocación de la interfaz de juego. Tests.
-3. **Mesa vertical para 3 y 4 jugadores**: `SeatLayout` vertical, fichas compactas y marcador desplegable. Tests.
+3. **Mesa vertical para 3 y 4 jugadores**: rivales en fila arriba, manos rivales en fila y marcador en barra. Tests.
 4. **Giro en mitad de la partida**: `Relayout`, animaciones, arrastre, superposiciones. Tests.
 5. **Menús**: todas las pantallas de la tabla del punto 6.
 6. **QA y documentación**: dispositivos reales, GDD (§8 UX y §10 Arte), ARCHITECTURE, ART_GUIDE (fondo de mesa vertical) y CHANGELOG.

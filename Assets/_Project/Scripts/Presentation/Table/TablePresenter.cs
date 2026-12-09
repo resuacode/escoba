@@ -793,7 +793,7 @@ namespace Escoba.Presentation
             }
 
             int slot = SlotOf(seat);
-            bool vertical = SeatLayout.IsVertical(slot);
+            bool vertical = SeatLayout.IsVertical(slot, Orientation);
             TableLayoutProfile layout = Layout;
             float step = vertical
                 ? layout.OpponentCardHeight + layout.SideCardSpacing

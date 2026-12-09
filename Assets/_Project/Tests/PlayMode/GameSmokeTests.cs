@@ -375,12 +375,15 @@ namespace Escoba.Tests.PlayMode
             user.SetLargeUi(previousLarge);
         }
 
+        // { jugadores, parejas (0/1) }
+        private static readonly int[][] PortraitConfigurations = { new[] { 2, 0 }, new[] { 3, 0 }, new[] { 4, 0 }, new[] { 4, 1 } };
+
         [UnityTest]
-        public IEnumerator Portrait_TwoPlayers_BotGameEndsWithoutErrors()
+        public IEnumerator Portrait_BotGameEndsWithoutErrors([ValueSource(nameof(PortraitConfigurations))] int[] configuration)
         {
             yield return EnsureAppContext();
             GameController controller = null;
-            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, 2), true, 40f, c => controller = c);
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, configuration[0], configuration[1] == 1), true, 40f, c => controller = c);
             Object.FindFirstObjectByType<ScreenOrientationWatcher>().ForceOrientation(UiOrientation.Portrait);
 
             yield return WaitFor(() => controller.State != null && controller.State.Phase == GamePhase.GameOver, GameTimeoutSeconds);
@@ -389,10 +392,10 @@ namespace Escoba.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Portrait_TwoPlayers_CardsAndControlsFitWithoutOverlapping()
+        public IEnumerator Portrait_CardsAndControlsFitWithoutOverlapping([ValueSource(nameof(PortraitConfigurations))] int[] configuration)
         {
             yield return EnsureAppContext();
-            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, 2), false, 40f, c => { });
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, configuration[0], configuration[1] == 1), false, 40f, c => { });
             var watcher = Object.FindFirstObjectByType<ScreenOrientationWatcher>();
             watcher.ForceOrientation(UiOrientation.Portrait);
             var table = Object.FindFirstObjectByType<TablePresenter>();
@@ -404,13 +407,27 @@ namespace Escoba.Tests.PlayMode
 
             Rect safe = ScreenRect(Object.FindFirstObjectByType<SafeArea>().transform);
             Rect tableArea = ScreenRect(GameObject.Find("TableArea").transform);
-            var controls = new[] { "PlayButton", "UndoButton", "MenuButton", "Scoreboard", "SeatPanel_Bottom", "SeatPanel_Top", "DeckBack" }
-                .Select(name => (name, rect: ScreenRect(GameObject.Find(name).transform))).ToArray();
+            var controls = new[] { "PlayButton", "UndoButton", "MenuButton", "Scoreboard", "DeckBack" }
+                .Select(name => (name, rect: ScreenRect(GameObject.Find(name).transform)))
+                .Concat(Object.FindObjectsByType<SeatPanelView>(FindObjectsSortMode.None).Select(panel => (panel.name, rect: ScreenRect(panel.transform))))
+                .ToArray();
+            Assert.That(controls.Count(c => c.name.StartsWith("SeatPanel_")), Is.EqualTo(configuration[0]), "una ficha por jugador");
 
             Assert.That(Contains(safe, tableArea), Is.True, "la mesa cabe en la zona segura");
             foreach ((string name, Rect rect) in controls)
             {
                 Assert.That(Contains(safe, rect), Is.True, $"{name} cabe en la zona segura");
+                Assert.That(rect.Overlaps(tableArea), Is.False, $"{name} pisa la mesa");
+                foreach ((string other, Rect otherRect) in controls)
+                {
+                    Assert.That(other == name || !rect.Overlaps(otherRect), Is.True, $"{name} pisa {other}");
+                }
+            }
+
+            // Los rivales van en fila arriba: sus manos, en horizontal y por encima de la mesa.
+            foreach (CardView back in cards.Where(v => !v.Card.HasValue))
+            {
+                Assert.That(ScreenRect(back.Rect).yMin, Is.GreaterThanOrEqualTo(tableArea.yMax - 0.5f), "dorso rival por encima de la mesa");
             }
 
             Assert.That(cards.Length, Is.GreaterThan(0));

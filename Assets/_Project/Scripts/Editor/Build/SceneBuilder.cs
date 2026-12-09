@@ -33,10 +33,11 @@ namespace Escoba.Editor.Build
         private static readonly Vector2[] SeatPanelPositions = { new Vector2(-470f, -430f), new Vector2(820f, -230f), new Vector2(-470f, 430f), new Vector2(-820f, 230f) };
         private static readonly string[] SlotNames = { "Bottom", "Right", "Top", "Left" };
 
-        // En vertical (referencia 1080×1920). De momento solo los huecos de 2 jugadores (abajo y
-        // arriba); los laterales se recolocan en la fase 3 del hito M7.
-        private static readonly Vector2?[] PortraitHandPositions = { new Vector2(0f, -500f), null, new Vector2(0f, 520f), null };
-        private static readonly Vector2?[] PortraitSeatPanelPositions = { new Vector2(-380f, -790f), null, new Vector2(-380f, 740f), null };
+        // En vertical (referencia 1080×1920): los rivales van en fila arriba (derecha, enfrente e
+        // izquierda pasan a arriba a la derecha, arriba al centro y arriba a la izquierda), cada uno
+        // con su ficha encima de su mano.
+        private static readonly Vector2[] PortraitHandPositions = { new Vector2(0f, -500f), new Vector2(340f, 520f), new Vector2(0f, 520f), new Vector2(-340f, 520f) };
+        private static readonly Vector2[] PortraitSeatPanelPositions = { new Vector2(-380f, -790f), new Vector2(340f, 700f), new Vector2(0f, 700f), new Vector2(-340f, 700f) };
 
         [MenuItem("Escoba/Build/Rebuild All (assets + scenes)")]
         public static void RebuildAll()
@@ -301,16 +302,9 @@ namespace Escoba.Editor.Build
             {
                 RectTransform handAnchor = Anchor(safe, $"HandAnchor_{SlotNames[slot]}", HandPositions[slot]);
                 SeatPanelView seatPanel = BuildSeatPanel(safe, $"SeatPanel_{SlotNames[slot]}", SeatPanelPositions[slot]);
-                if (PortraitHandPositions[slot] is Vector2 portraitHand)
-                {
-                    Portrait(handAnchor, Center, portraitHand, Vector2.zero);
-                }
-
-                if (PortraitSeatPanelPositions[slot] is Vector2 portraitPanel)
-                {
-                    var panelRect = (RectTransform)seatPanel.transform;
-                    Portrait(panelRect, Center, portraitPanel, panelRect.sizeDelta);
-                }
+                Portrait(handAnchor, Center, PortraitHandPositions[slot], Vector2.zero);
+                var panelRect = (RectTransform)seatPanel.transform;
+                Portrait(panelRect, Center, PortraitSeatPanelPositions[slot], panelRect.sizeDelta);
 
                 handAnchors[slot] = handAnchor;
                 seatPanels[slot] = seatPanel;
@@ -326,19 +320,53 @@ namespace Escoba.Editor.Build
             TextMeshProUGUI target = BoardText(board.transform, "Target", -42f, 26f, TextLight);
             TextMeshProUGUI round = BoardText(board.transform, "Round", -78f, 26f, TextLight);
             TextMeshProUGUI turn = BoardText(board.transform, "Turn", -116f, 28f, Gold);
+            // En vertical, barra de tres líneas a lo ancho junto al botón Menú: objetivo y ronda,
+            // turno, y los bandos en fila (HorizontalLayoutGroup solo en vertical).
+            var top = new Vector2(0.5f, 1f);
+            Portrait(board.rectTransform, new Vector2(1f, 1f), new Vector2(-410f, -80f), new Vector2(820f, 160f));
+            Portrait(target.rectTransform, top, new Vector2(-170f, -34f), new Vector2(420f, 36f), 24f);
+            Portrait(round.rectTransform, top, new Vector2(230f, -34f), new Vector2(300f, 36f), 24f);
+            Portrait(turn.rectTransform, top, new Vector2(0f, -74f), new Vector2(740f, 36f), 26f);
+            RectTransform rows = CreateRect("ScoreRows", board.transform);
+            Stretch(rows);
+            var rowsLayout = rows.gameObject.AddComponent<HorizontalLayoutGroup>();
+            rowsLayout.childAlignment = TextAnchor.MiddleCenter;
+            // Los bandos visibles se reparten el ancho: con 2, filas anchas; con 4, estrechas.
+            rowsLayout.spacing = 24f;
+            rowsLayout.childControlWidth = true;
+            rowsLayout.childForceExpandWidth = true;
+            rowsLayout.childControlHeight = rowsLayout.childForceExpandHeight = false;
+            rowsLayout.enabled = false;
+            RectLayout rowsPortrait = RectLayout.From(rows);
+            rowsPortrait.AnchorMin = rowsPortrait.AnchorMax = top;
+            rowsPortrait.Pivot = Center;
+            rowsPortrait.AnchoredPosition = new Vector2(0f, -118f);
+            rowsPortrait.SizeDelta = new Vector2(760f, 44f);
+            Portrait(rows, rowsPortrait, rowsLayout);
+
             var scoreRows = new Object[4];
             var scoreNames = new Object[4];
             var scoreValues = new Object[4];
             for (int i = 0; i < 4; i++)
             {
-                RectTransform row = CreateRect($"ScoreRow{i}", board.transform);
+                RectTransform row = CreateRect($"ScoreRow{i}", rows);
                 Place(row, new Vector2(0.5f, 1f), new Vector2(0f, -170f - (i * 46f)), new Vector2(400f, 44f));
+                Portrait(row, top, Vector2.zero, new Vector2(170f, 44f));
                 TextMeshProUGUI rowName = CreateText(row, "Name", null, 28f, TextAlignmentOptions.Left, TextLight);
                 Place(rowName.rectTransform, Center, new Vector2(-40f, 0f), new Vector2(320f, 44f));
+                RectLayout namePortrait = RectLayout.From(rowName.rectTransform);
+                namePortrait.AnchorMin = Vector2.zero;
+                namePortrait.AnchorMax = Vector2.one;
+                namePortrait.Pivot = Center;
+                namePortrait.AnchoredPosition = new Vector2(-30f, 0f);
+                namePortrait.SizeDelta = new Vector2(-60f, 0f);
+                namePortrait.FontSize = 24f;
+                Portrait(rowName.rectTransform, namePortrait);
                 rowName.textWrappingMode = TextWrappingModes.NoWrap;
                 rowName.overflowMode = TextOverflowModes.Ellipsis;
                 TextMeshProUGUI rowScore = CreateText(row, "Score", null, 34f, TextAlignmentOptions.Right, Gold);
                 Place(rowScore.rectTransform, Center, new Vector2(160f, 0f), new Vector2(80f, 44f));
+                Portrait(rowScore.rectTransform, new Vector2(1f, 0.5f), new Vector2(-28f, 0f), new Vector2(56f, 44f), 30f);
                 scoreRows[i] = row.gameObject;
                 scoreNames[i] = rowName;
                 scoreValues[i] = rowScore;
@@ -996,7 +1024,8 @@ namespace Escoba.Editor.Build
         private static OrientationLayout Portrait(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size, float fontSize = 0f)
         {
             RectLayout portrait = RectLayout.From(rect);
-            portrait.AnchorMin = portrait.AnchorMax = portrait.Pivot = anchor;
+            portrait.AnchorMin = portrait.AnchorMax = anchor;
+            portrait.Pivot = Center;
             portrait.AnchoredPosition = position;
             portrait.SizeDelta = size;
             portrait.FontSize = fontSize;
@@ -1004,7 +1033,7 @@ namespace Escoba.Editor.Build
         }
 
         /// <summary>Variante con la colocación vertical completa (anclas estiradas, oculto…).</summary>
-        private static OrientationLayout Portrait(RectTransform rect, RectLayout portrait)
+        private static OrientationLayout Portrait(RectTransform rect, RectLayout portrait, params Behaviour[] portraitOnly)
         {
             RectLayout landscape = RectLayout.From(rect);
             landscape.Visible = rect.gameObject.activeSelf;
@@ -1019,7 +1048,7 @@ namespace Escoba.Editor.Build
                 layout = rect.gameObject.AddComponent<OrientationLayout>();
             }
 
-            layout.EditorConfigure(landscape, portrait);
+            layout.EditorConfigure(landscape, portrait, portraitOnly);
             return layout;
         }
 

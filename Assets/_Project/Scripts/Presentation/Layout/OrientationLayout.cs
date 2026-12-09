@@ -6,7 +6,10 @@ namespace Escoba.Presentation
     /// <summary>
     /// Guarda dos colocaciones de este elemento (horizontal y vertical) y aplica la que toca cuando
     /// <see cref="ScreenOrientationWatcher"/> cambia de orientación. Las crea <c>SceneBuilder</c>.
-    /// La visibilidad solo debe usarse en elementos que ningún controlador activa o desactiva.
+    /// Solo activa o desactiva el objeto si su visibilidad cambia entre orientaciones (los demás
+    /// los sigue mostrando u ocultando su controlador). Puede además encender componentes solo en
+    /// vertical (p. ej. un <c>HorizontalLayoutGroup</c> que pone en fila lo que en horizontal va en
+    /// columna).
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
     [DisallowMultipleComponent]
@@ -14,6 +17,10 @@ namespace Escoba.Presentation
     {
         [SerializeField] private RectLayout _landscape;
         [SerializeField] private RectLayout _portrait;
+        [Tooltip("Si la visibilidad cambia entre orientaciones (si no, no se toca).")]
+        [SerializeField] private bool _controlVisibility;
+        [Tooltip("Componentes que solo están activos en vertical.")]
+        [SerializeField] private Behaviour[] _portraitOnly = System.Array.Empty<Behaviour>();
 
         /// <summary>Colocación horizontal.</summary>
         public RectLayout Landscape => _landscape;
@@ -49,7 +56,15 @@ namespace Escoba.Presentation
                 }
             }
 
-            if (gameObject.activeSelf != layout.Visible)
+            foreach (Behaviour behaviour in _portraitOnly)
+            {
+                if (behaviour != null)
+                {
+                    behaviour.enabled = orientation == UiOrientation.Portrait;
+                }
+            }
+
+            if (_controlVisibility && gameObject.activeSelf != layout.Visible)
             {
                 gameObject.SetActive(layout.Visible);
             }
@@ -57,10 +72,12 @@ namespace Escoba.Presentation
 
 #if UNITY_EDITOR
         /// <summary>Solo editor: fija las dos colocaciones (lo usa el constructor de escenas).</summary>
-        public void EditorConfigure(RectLayout landscape, RectLayout portrait)
+        public void EditorConfigure(RectLayout landscape, RectLayout portrait, params Behaviour[] portraitOnly)
         {
             _landscape = landscape;
             _portrait = portrait;
+            _controlVisibility = landscape.Visible != portrait.Visible;
+            _portraitOnly = portraitOnly ?? System.Array.Empty<Behaviour>();
         }
 #endif
     }

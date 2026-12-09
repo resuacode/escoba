@@ -28,7 +28,13 @@ namespace Escoba.Presentation
             }
         }
 
-        /// <summary>Los huecos laterales colocan la mano en columna.</summary>
+        /// <summary>Los huecos laterales colocan la mano en columna (en horizontal).</summary>
         public static bool IsVertical(int slot) => slot == Right || slot == Left;
+
+        /// <summary>
+        /// Si la mano del hueco va en columna. En vertical nunca: los huecos derecho e izquierdo se
+        /// colocan arriba, a los lados del de enfrente, y todas las manos rivales van en fila.
+        /// </summary>
+        public static bool IsVertical(int slot, UiOrientation orientation) => orientation == UiOrientation.Landscape && IsVertical(slot);
     }
 }
