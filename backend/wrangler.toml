@@ -1,0 +1,10 @@
+# Worker del ranking de Escoba (Cloudflare, plan gratuito). Ver backend/README.md.
+name = "escoba-ratings"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "escoba-ratings"
+# Se rellena con el identificador que imprime `npx wrangler d1 create escoba-ratings`.
+database_id = "1fd662bb-56f2-4f20-8135-aea4f11eaeec"

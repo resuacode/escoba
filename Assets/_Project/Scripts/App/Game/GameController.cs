@@ -61,6 +61,8 @@ namespace Escoba.App
         private bool _rematchBlocked;
         private readonly HashSet<int> _vacatedSeats = new HashSet<int>();
         private MatchRating _rating;
+        private int[] _interruptScores;
+        private List<int> _interruptGone;
         private Coroutine _countdown;
         private MatchAuditLog _audit;
         private AuditResult? _auditResult;
@@ -308,6 +310,10 @@ namespace Escoba.App
 
             _gameOver.ShowInterrupted(title, Localization.Get("online.left.detail"), GoToMenu);
             ShowRatingNote(ratingChange);
+            if (ratingChange.HasValue && _interruptGone != null)
+            {
+                ReportToBackend(_interruptScores, _interruptGone);
+            }
         }
 
         /// <summary>
@@ -340,7 +346,50 @@ namespace Escoba.App
                 gone.Add(leaver);
             }
 
-            return _rating.Finish(CurrentScores(), gone);
+            _interruptScores = CurrentScores();
+            _interruptGone = gone;
+            return _rating.Finish(_interruptScores, gone);
+        }
+
+        /// <summary>
+        /// Envía al backend de ranking el resultado de la partida (si hay URL configurada). Se repite hasta que
+        /// todos los humanos que siguen en la partida han informado; el nivel verificado sustituye al local.
+        /// </summary>
+        private void ReportToBackend(IReadOnlyList<int> scores, IEnumerable<int> abandoned)
+        {
+            string url = AppContext.Settings != null ? AppContext.Settings.RatingBackendUrl : string.Empty;
+            byte[] commitment = _audit != null ? _audit.Commitment : _client?.Commitment;
+            if (string.IsNullOrEmpty(url) || commitment == null || AppContext.Rating == null)
+            {
+                return;
+            }
+
+            var participants = Enumerable.Range(0, _config.PlayerCount)
+                .Select(seat => new ReportParticipant(_config.PlayerIds[seat], _config.Seats[seat] != SeatType.Bot))
+                .ToList();
+            var report = new MatchReport(MatchReport.Hex(commitment), AppContext.Rating.PlayerId, _config.Teams, participants,
+                scores.ToArray(), abandoned.Distinct().OrderBy(seat => seat).ToArray());
+            StartCoroutine(RatingBackendClient.Report(url, AppContext.Rating.Secret, report, OnBackendReport));
+        }
+
+        private void OnBackendReport(BackendReportResponse response)
+        {
+            if (response == null)
+            {
+                Debug.LogWarning("[Escoba] El backend de ranking no ha respondido: el nivel queda solo en este dispositivo.");
+                return;
+            }
+
+            int? verified = RatingBackendClient.RatingOf(response, AppContext.Rating.PlayerId);
+            if (verified.HasValue)
+            {
+                AppContext.Rating.SetRating(verified.Value);
+                Debug.Log($"[Escoba] Nivel verificado por el backend: {verified.Value}");
+            }
+            else
+            {
+                Debug.Log($"[Escoba] Backend de ranking: {response.status} {response.error}");
+            }
         }
 
         private int[] CurrentScores()
@@ -811,7 +860,13 @@ namespace Escoba.App
                 _gameOver.SetRematchState(Localization.Get("gameover.rematch_unavailable"), false);
             }
 
-            ShowRatingNote(_rating?.Finish(Scores(view), _vacatedSeats));
+            int[] finalScores = Scores(view);
+            RatingChange? ratingChange = _rating?.Finish(finalScores, _vacatedSeats);
+            ShowRatingNote(ratingChange);
+            if (ratingChange.HasValue)
+            {
+                ReportToBackend(finalScores, _vacatedSeats);
+            }
 
             ShowAuditNote(); // Si el host ya reveló la partida mientras se animaba el final.
         }

@@ -30,3 +30,4 @@ MonoBehaviour:
   _onlineTurnSeconds: 45
   _onlineIdleStrikes: 2
   _onlineSummarySeconds: 20
+  _ratingBackendUrl: https://escoba-ratings.escoba-ratings.workers.dev

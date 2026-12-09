@@ -33,6 +33,12 @@ namespace Escoba.App
         [Tooltip("Segundos que se muestra el resumen de ronda online antes de seguir solo (0 = hasta pulsar).")]
         [SerializeField, Min(0f)] private float _onlineSummarySeconds = 20f;
 
+        [Tooltip("URL del Worker de ranking (p. ej. https://escoba-ratings.usuario.workers.dev). Vacía = el ELO solo se guarda en el dispositivo.")]
+        [SerializeField] private string _ratingBackendUrl = string.Empty;
+
+        /// <summary>URL del backend de ranking; vacía si no hay (el ELO queda solo en el dispositivo).</summary>
+        public string RatingBackendUrl => _ratingBackendUrl ?? string.Empty;
+
         /// <summary>Tiempo por turno en una partida online (0 = sin límite).</summary>
         public float OnlineTurnSeconds => _onlineTurnSeconds;
 

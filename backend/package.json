@@ -1,0 +1,15 @@
+{
+  "name": "escoba-ratings",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Worker de Cloudflare con el ranking ELO de Escoba (sin cuentas ni datos personales).",
+  "scripts": {
+    "test": "node --test test/",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

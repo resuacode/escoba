@@ -156,3 +156,7 @@ crashlytics-build.properties
 
 # Photon: el App ID de Fusion no se sube al repositorio (se inyecta en las builds de CI)
 Assets/Photon/Fusion/Resources/PhotonAppSettings.asset
+
+# Backend (Cloudflare)
+backend/node_modules/
+backend/.wrangler/
