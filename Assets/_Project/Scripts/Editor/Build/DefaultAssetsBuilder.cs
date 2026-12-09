@@ -10,7 +10,8 @@ using UnityEngine;
 namespace Escoba.Editor.Build
 {
     /// <summary>
-    /// Crea (o actualiza) los assets por defecto: presets de reglas, CardSkin de Kenney y GameSettings.
+    /// Crea (o actualiza) los assets por defecto: presets de reglas, CardSkin de Kenney, tema de
+    /// interfaz (<see cref="UiThemeBuilder"/>) y GameSettings.
     /// Idempotente: se puede ejecutar varias veces.
     /// </summary>
     public static class DefaultAssetsBuilder
@@ -69,6 +70,7 @@ namespace Escoba.Editor.Build
             }
 
             AudioLibrary audio = CreateAudioLibrary();
+            UiThemeBuilder.CreateTheme();
 
             GameSettings settings = LoadOrCreate<GameSettings>(GameSettingsPath);
             Sprite background = AssetDatabase.LoadAssetAtPath<Sprite>(TableBackgroundPath);

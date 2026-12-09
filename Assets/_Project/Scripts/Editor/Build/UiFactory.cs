@@ -6,15 +6,43 @@ using UnityEngine.UI;
 
 namespace Escoba.Editor.Build
 {
-    /// <summary>Utilidades para construir jerarquías uGUI desde código de editor.</summary>
+    /// <summary>
+    /// Utilidades para construir jerarquías uGUI desde código de editor con el aspecto del
+    /// <see cref="UiTheme"/> (<c>Data/UI/UiTheme.asset</c>): paneles de madera, botones de papel,
+    /// fuentes Alegreya.
+    /// </summary>
     internal static class UiFactory
     {
-        public static readonly Color TextLight = new Color(0.98f, 0.96f, 0.9f, 1f);
-        public static readonly Color TextDark = new Color(0.12f, 0.1f, 0.08f, 1f);
-        public static readonly Color ButtonColor = new Color(0.96f, 0.93f, 0.84f, 1f);
-        public static readonly Color PanelColor = new Color(0.04f, 0.12f, 0.08f, 0.92f);
-        public static readonly Color OverlayColor = new Color(0f, 0f, 0f, 0.55f);
-        public static readonly Color Gold = new Color(0.95f, 0.78f, 0.25f, 1f);
+        private static UiTheme _theme;
+
+        /// <summary>Tema activo (se recarga si la escena nueva lo ha descargado).</summary>
+        public static UiTheme Theme
+        {
+            get
+            {
+                if (_theme == null)
+                {
+                    _theme = AssetDatabase.LoadAssetAtPath<UiTheme>(UiThemeBuilder.ThemePath);
+                    if (_theme == null)
+                    {
+                        _theme = UiThemeBuilder.CreateTheme();
+                    }
+                }
+
+                return _theme;
+            }
+        }
+
+        public static Color TextLight => Theme.TextLight;
+        public static Color TextDark => Theme.TextDark;
+        public static Color Gold => Theme.Gold;
+        public static Color OverlayColor => Theme.Overlay;
+
+        /// <summary>Panel grande: marco de madera con filete dorado y fondo de tapete.</summary>
+        public static Sprite PanelSprite => Theme.Panel;
+
+        /// <summary>Panel de marco fino (fichas de asiento, marcador).</summary>
+        public static Sprite SmallPanelSprite => Theme.PanelSmall;
 
         private static int UiLayer => LayerMask.NameToLayer("UI");
 
@@ -65,6 +93,11 @@ namespace Escoba.Editor.Build
         {
             RectTransform rect = CreateRect(name, parent);
             var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            if (Theme.BodyFont != null)
+            {
+                text.font = Theme.BodyFont;
+            }
+
             text.fontSize = size;
             text.alignment = alignment;
             text.color = color;
@@ -81,25 +114,77 @@ namespace Escoba.Editor.Build
             return text;
         }
 
-        /// <summary>Botón con fondo redondeado y texto localizado.</summary>
+        /// <summary>
+        /// Botón de papel con bisel (sprites normal/encima/pulsado/desactivado) y texto localizado;
+        /// la etiqueta se hunde al pulsar (<see cref="ButtonPressOffset"/>).
+        /// </summary>
         public static Button CreateButton(Transform parent, string name, string key, Vector2 size, float fontSize = 40f)
         {
-            Image background = CreateImage(parent, name, ButtonColor, RoundedSprite, true);
+            Image background = CreateImage(parent, name, Color.white, Theme.Button, true);
             background.rectTransform.sizeDelta = size;
             var button = background.gameObject.AddComponent<Button>();
-            ColorBlock colors = button.colors;
-            colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
-            colors.pressedColor = new Color(0.8f, 0.78f, 0.7f, 1f);
-            colors.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.6f);
-            button.colors = colors;
+            button.transition = Selectable.Transition.SpriteSwap;
+            button.spriteState = new SpriteState
+            {
+                highlightedSprite = Theme.ButtonHover,
+                pressedSprite = Theme.ButtonPressed,
+                disabledSprite = Theme.ButtonDisabled,
+            };
+
             TextMeshProUGUI label = CreateText(background.transform, "Label", key, fontSize, TextAlignmentOptions.Center, TextDark);
             Stretch(label.rectTransform, 8f);
+            // Centrado óptico: el canto inferior del botón ocupa más que el filo superior.
+            label.rectTransform.offsetMin += new Vector2(0f, 4f * Theme.PixelScale / 3f);
+            if (Theme.ButtonFont != null)
+            {
+                label.font = Theme.ButtonFont;
+            }
+
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.enableAutoSizing = true;
             label.fontSizeMin = 18f;
             label.fontSizeMax = fontSize;
             background.gameObject.AddComponent<ButtonClickSound>();
+            var press = background.gameObject.AddComponent<ButtonPressOffset>();
+            SetField(press, "_content", label.rectTransform);
             return button;
+        }
+
+        /// <summary>Botón principal de una pantalla (dorado).</summary>
+        public static void MakePrimary(Button button)
+        {
+            button.image.sprite = Theme.ButtonPrimary;
+            button.image.color = Color.white;
+            SpriteState state = button.spriteState;
+            state.highlightedSprite = Theme.ButtonPrimaryHover;
+            state.pressedSprite = Theme.ButtonPrimaryPressed;
+            button.spriteState = state;
+        }
+
+        /// <summary>Aplica el estilo de título (Alegreya SC con sombra).</summary>
+        public static TextMeshProUGUI TitleStyle(TextMeshProUGUI text)
+        {
+            if (Theme.TitleFont != null)
+            {
+                text.font = Theme.TitleFont;
+                if (Theme.TitleMaterial != null)
+                {
+                    text.fontSharedMaterial = Theme.TitleMaterial;
+                }
+            }
+
+            text.fontStyle = FontStyles.Normal;
+            return text;
+        }
+
+        /// <summary>Adorno dorado centrado bajo un texto (hijo suyo: se oculta con él).</summary>
+        public static Image AddDivider(TMP_Text text, float offset = 4f)
+        {
+            Image divider = CreateImage(text.transform, "Divider", Color.white, Theme.Divider);
+            Rect spriteRect = Theme.Divider != null ? Theme.Divider.rect : new Rect(0f, 0f, 72f, 9f);
+            Vector2 size = spriteRect.size * Theme.PixelScale;
+            Place(divider.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, -offset), size);
+            return divider;
         }
 
         /// <summary>Barra deslizante horizontal (fondo oscuro, relleno y tirador dorados).</summary>
@@ -121,19 +206,27 @@ namespace Escoba.Editor.Build
                 switch (image.name)
                 {
                     case "Background":
-                        image.color = new Color(0f, 0f, 0f, 0.45f);
+                        SetSprite(image, Theme.SliderTrack);
                         break;
                     case "Fill":
-                        image.color = Gold;
+                        SetSprite(image, Theme.SliderFill);
                         break;
                     case "Handle":
-                        image.color = ButtonColor;
-                        ((RectTransform)image.transform).sizeDelta = new Vector2(size.y * 1.4f, 0f);
+                        SetSprite(image, Theme.SliderHandle);
+                        image.preserveAspect = true;
+                        ((RectTransform)image.transform).sizeDelta = new Vector2(size.y * 1.1f, size.y * 0.5f);
                         break;
                 }
             }
 
             return slider;
+        }
+
+        private static void SetSprite(Image image, Sprite sprite)
+        {
+            image.sprite = sprite;
+            image.color = Color.white;
+            image.type = sprite != null && sprite.border != Vector4.zero ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
         }
 
         public static Sprite KnobSprite => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
@@ -144,7 +237,7 @@ namespace Escoba.Editor.Build
         /// </summary>
         public static TMP_InputField CreateInputField(Transform parent, string name, string placeholderKey, Vector2 size, float fontSize)
         {
-            var resources = new TMP_DefaultControls.Resources { inputField = RoundedSprite };
+            var resources = new TMP_DefaultControls.Resources { inputField = Theme.InputField };
             GameObject go = TMP_DefaultControls.CreateInputField(resources);
             go.name = name;
             foreach (Transform child in go.GetComponentsInChildren<Transform>(true))
@@ -157,9 +250,17 @@ namespace Escoba.Editor.Build
 
             var input = go.GetComponent<TMP_InputField>();
             input.lineType = TMP_InputField.LineType.SingleLine;
-            input.image.color = ButtonColor;
+            input.image.color = Color.white;
+            input.image.type = UnityEngine.UI.Image.Type.Sliced;
 
             var text = (TextMeshProUGUI)input.textComponent;
+            var placeholderText = (TextMeshProUGUI)input.placeholder;
+            if (Theme.BodyFont != null)
+            {
+                text.font = Theme.BodyFont;
+                placeholderText.font = Theme.BodyFont;
+            }
+
             text.fontSize = fontSize;
             text.color = TextDark;
             text.alignment = TextAlignmentOptions.MidlineLeft;

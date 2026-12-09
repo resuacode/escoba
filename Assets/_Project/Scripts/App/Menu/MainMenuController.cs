@@ -54,8 +54,8 @@ namespace Escoba.App
         [SerializeField] private GameObject _needHumanMessage;
         [SerializeField] private Button _startButton;
         [SerializeField] private Button _backButton;
-        [SerializeField] private Color _selectedColor = new Color(0.95f, 0.78f, 0.25f, 1f);
-        [SerializeField] private Color _normalColor = Color.white;
+        [Tooltip("Tema de interfaz: marca la opción elegida con su sprite.")]
+        [SerializeField] private UiTheme _theme;
 
         private SetupSelection _selection = SetupSelection.Default(false);
         private bool _allHumansMode;
@@ -264,11 +264,11 @@ namespace Escoba.App
         {
             for (int i = 0; i < _playerCountButtons.Length; i++)
             {
-                _playerCountButtons[i].image.color = i + 2 == _selection.PlayerCount ? _selectedColor : _normalColor;
+                UiTheme.MarkChoice(_theme, _playerCountButtons[i], i + 2 == _selection.PlayerCount);
             }
 
-            _modeButtons[0].image.color = _selection.Teams ? _normalColor : _selectedColor;
-            _modeButtons[1].image.color = _selection.Teams ? _selectedColor : _normalColor;
+            UiTheme.MarkChoice(_theme, _modeButtons[0], !_selection.Teams);
+            UiTheme.MarkChoice(_theme, _modeButtons[1], _selection.Teams);
             _modeButtons[1].interactable = _selection.PlayerCount == MaxPlayers;
 
             int humans = _selection.HumanCount;
@@ -280,17 +280,17 @@ namespace Escoba.App
                 _botLabels[i].gameObject.SetActive(!human);
                 _namePlaceholders[i].Set(humans == 1 ? "game.you" : "player.human", i + 1);
                 _seatButtons[i].GetComponentInChildren<LocalizedText>().Set(human ? "setup.seat.human" : "setup.seat.bot");
-                _seatButtons[i].image.color = human ? _selectedColor : _normalColor;
+                UiTheme.MarkChoice(_theme, _seatButtons[i], human);
             }
 
             for (int i = 0; i < _presetButtons.Length; i++)
             {
-                _presetButtons[i].image.color = i == _presetIndex ? _selectedColor : _normalColor;
+                UiTheme.MarkChoice(_theme, _presetButtons[i], i == _presetIndex);
             }
 
             for (int i = 0; i < _difficultyButtons.Length; i++)
             {
-                _difficultyButtons[i].image.color = i == (int)_difficulty ? _selectedColor : _normalColor;
+                UiTheme.MarkChoice(_theme, _difficultyButtons[i], i == (int)_difficulty);
             }
 
             bool hasHuman = humans > 0;

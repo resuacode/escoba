@@ -26,9 +26,7 @@ namespace Escoba.Editor.Build
         public const string CardPrefabPath = "Assets/_Project/Prefabs/CardView.prefab";
 
         private static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
-        private static readonly Color FeltColor = new Color(0.05f, 0.27f, 0.15f, 1f);
-        private static readonly Color TableAreaColor = new Color(0.08f, 0.35f, 0.2f, 1f);
-        private static readonly Color SeatPanelColor = new Color(0.04f, 0.12f, 0.08f, 1f);
+        private static Color FeltColor => Theme.Felt;
 
         // Huecos de asiento en el orden de SeatLayout: abajo, derecha, arriba, izquierda.
         private static readonly Vector2[] HandPositions = { new Vector2(0f, -400f), new Vector2(720f, 20f), new Vector2(0f, 420f), new Vector2(-720f, 20f) };
@@ -69,14 +67,26 @@ namespace Escoba.Editor.Build
             var rect = (RectTransform)root.transform;
             rect.sizeDelta = new Vector2(126f, 180f);
 
-            Image highlight = CreateImage(root.transform, "Highlight", Gold, RoundedSprite);
+            // Zona de toque fija (no se mueve al elevar la carta: sin parpadeo en el borde).
+            Image hitArea = CreateImage(root.transform, "HitArea", Color.clear, null, true);
+            Stretch(hitArea.rectTransform);
+
+            // Sombra sobre la mesa: se queda abajo cuando la parte visual se eleva.
+            Image shadow = CreateImage(root.transform, "Shadow", new Color(1f, 1f, 1f, 0.8f), Theme.CardShadow);
+            Stretch(shadow.rectTransform, -3f);
+            shadow.rectTransform.anchoredPosition = new Vector2(4f, -6f);
+
+            RectTransform visual = CreateRect("Visual", root.transform);
+            Stretch(visual);
+
+            Image highlight = CreateImage(visual, "Highlight", Gold, Theme.Frame);
             Stretch(highlight.rectTransform, -8f);
             highlight.enabled = false;
 
-            Image face = CreateImage(root.transform, "Face", Color.white, null, true);
+            Image face = CreateImage(visual, "Face", Color.white);
             Stretch(face.rectTransform);
 
-            Image shade = CreateImage(root.transform, "Shade", new Color(0f, 0f, 0f, 0.45f));
+            Image shade = CreateImage(visual, "Shade", new Color(0f, 0f, 0f, 0.45f));
             Stretch(shade.rectTransform);
             shade.enabled = false;
 
@@ -84,6 +94,8 @@ namespace Escoba.Editor.Build
             SetField(view, "_image", face);
             SetField(view, "_highlight", highlight);
             SetField(view, "_shade", shade);
+            SetField(view, "_visual", visual);
+            SetField(view, "_shadow", shadow);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, CardPrefabPath);
             Object.DestroyImmediate(root);
@@ -110,22 +122,27 @@ namespace Escoba.Editor.Build
             settings = AssetDatabase.LoadAssetAtPath<GameSettings>(DefaultAssetsBuilder.GameSettingsPath);
             RectTransform safe = CreateCommon(settings, true);
 
-            TextMeshProUGUI title = CreateText(safe, "Title", "app.title", 150f, TextAlignmentOptions.Center, Gold);
-            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(1200f, 200f));
-            title.fontStyle = FontStyles.Bold;
+            TextMeshProUGUI title = CreateText(safe, "Title", "app.title", 160f, TextAlignmentOptions.Center, Gold);
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -165f), new Vector2(1200f, 200f));
+            TitleStyle(title);
+            AddDivider(title, 0f).rectTransform.sizeDelta *= 1.5f;
 
-            // Menú principal
-            RectTransform main = CreateRect("MainPanel", safe);
-            Place(main, Center, new Vector2(0f, -90f), new Vector2(720f, 700f));
-            VerticalLayout(main, 18f);
+            // Menú principal: botonera sobre un panel de madera.
+            Image mainBackground = CreateImage(safe, "MainPanel", Color.white, PanelSprite);
+            RectTransform main = mainBackground.rectTransform;
+            Place(main, Center, new Vector2(0f, -120f), new Vector2(780f, 704f));
+            VerticalLayout(main, 14f);
+            main.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(0, 0, 44, 44);
 
-            Button playAi = CreateButton(main, "PlayAiButton", "menu.play_ai", new Vector2(680f, 84f));
-            Button playLocal = CreateButton(main, "PlayLocalButton", "menu.play_local", new Vector2(680f, 84f));
-            Button playOnline = CreateButton(main, "PlayOnlineButton", "menu.play_online", new Vector2(680f, 84f));
-            Button tutorial = CreateButton(main, "TutorialButton", "menu.tutorial", new Vector2(680f, 84f));
-            Button howTo = CreateButton(main, "HowToPlayButton", "menu.how_to_play", new Vector2(680f, 84f));
-            Button settingsButton = CreateButton(main, "SettingsButton", "menu.settings", new Vector2(680f, 84f));
-            Button quit = CreateButton(main, "QuitButton", "menu.quit", new Vector2(680f, 84f));
+            Vector2 menuButton = new Vector2(660f, 76f);
+            Button playAi = CreateButton(main, "PlayAiButton", "menu.play_ai", menuButton);
+            MakePrimary(playAi);
+            Button playLocal = CreateButton(main, "PlayLocalButton", "menu.play_local", menuButton);
+            Button playOnline = CreateButton(main, "PlayOnlineButton", "menu.play_online", menuButton);
+            Button tutorial = CreateButton(main, "TutorialButton", "menu.tutorial", menuButton);
+            Button howTo = CreateButton(main, "HowToPlayButton", "menu.how_to_play", menuButton);
+            Button settingsButton = CreateButton(main, "SettingsButton", "menu.settings", menuButton);
+            Button quit = CreateButton(main, "QuitButton", "menu.quit", menuButton);
 
             TextMeshProUGUI version = CreateText(safe, "Version", null, 24f, TextAlignmentOptions.BottomRight, new Color(1f, 1f, 1f, 0.6f));
             Place(version.rectTransform, new Vector2(1f, 0f), new Vector2(-220f, 30f), new Vector2(420f, 40f));
@@ -136,11 +153,11 @@ namespace Escoba.Editor.Build
             Place((RectTransform)credits.transform, new Vector2(0f, 0f), new Vector2(150f, 62f), new Vector2(240f, 64f));
 
             // Nueva partida (dos columnas)
-            Image setupBackground = CreateImage(safe, "SetupPanel", PanelColor, RoundedSprite, true);
+            Image setupBackground = CreateImage(safe, "SetupPanel", Color.white, PanelSprite, true);
             RectTransform setup = setupBackground.rectTransform;
             Place(setup, Center, new Vector2(0f, -10f), new Vector2(1640f, 960f));
 
-            Label(setup, "Title", "setup.title", 60f, new Vector2(0f, -60f), new Vector2(1000f, 80f), Gold);
+            PanelTitle(setup, "setup.title", 60f, new Vector2(0f, -60f), new Vector2(1000f, 80f));
 
             // Columna izquierda: jugadores, modo y asientos
             const float leftX = -400f;
@@ -200,7 +217,7 @@ namespace Escoba.Editor.Build
             Place((RectTransform)back.transform, new Vector2(0.5f, 0f), new Vector2(-220f, 85f), new Vector2(320f, 96f));
             Button start = CreateButton(setup, "StartButton", "setup.start", new Vector2(320f, 96f));
             Place((RectTransform)start.transform, new Vector2(0.5f, 0f), new Vector2(220f, 85f), new Vector2(320f, 96f));
-            start.image.color = Gold;
+            MakePrimary(start);
 
             SettingsPanel settingsPanel = BuildSettingsPanel(safe);
             HowToPlayPanel howToPlayPanel = BuildHowToPlayPanel(safe);
@@ -235,6 +252,7 @@ namespace Escoba.Editor.Build
             SetField(controller, "_needHumanMessage", needHuman.gameObject);
             SetField(controller, "_startButton", start);
             SetField(controller, "_backButton", back);
+            SetField(controller, "_theme", Theme);
 
             Save(scene, SceneNames.MainMenu);
         }
@@ -249,7 +267,7 @@ namespace Escoba.Editor.Build
             RectTransform safe = CreateCommon(settings, true);
 
             // Zona de mesa (también es la zona donde soltar cartas arrastradas).
-            Image tableArea = CreateImage(safe, "TableArea", TableAreaColor, RoundedSprite);
+            Image tableArea = CreateImage(safe, "TableArea", Color.white, Theme.TableSlot);
             Place(tableArea.rectTransform, Center, new Vector2(0f, 20f), new Vector2(1000f, 440f));
             RectTransform tableAnchor = Anchor(safe, "TableAnchor", new Vector2(0f, 20f));
 
@@ -277,18 +295,18 @@ namespace Escoba.Editor.Build
             Stretch(cardLayer);
 
             // Marcador (arriba a la derecha)
-            Image board = CreateImage(safe, "Scoreboard", PanelColor, RoundedSprite);
-            Place(board.rectTransform, new Vector2(1f, 1f), new Vector2(-240f, -190f), new Vector2(440f, 340f));
-            TextMeshProUGUI target = BoardText(board.transform, "Target", -30f, 26f, TextLight);
-            TextMeshProUGUI round = BoardText(board.transform, "Round", -68f, 26f, TextLight);
-            TextMeshProUGUI turn = BoardText(board.transform, "Turn", -106f, 28f, Gold);
+            Image board = CreateImage(safe, "Scoreboard", Color.white, SmallPanelSprite);
+            Place(board.rectTransform, new Vector2(1f, 1f), new Vector2(-240f, -200f), new Vector2(440f, 360f));
+            TextMeshProUGUI target = BoardText(board.transform, "Target", -42f, 26f, TextLight);
+            TextMeshProUGUI round = BoardText(board.transform, "Round", -78f, 26f, TextLight);
+            TextMeshProUGUI turn = BoardText(board.transform, "Turn", -116f, 28f, Gold);
             var scoreRows = new Object[4];
             var scoreNames = new Object[4];
             var scoreValues = new Object[4];
             for (int i = 0; i < 4; i++)
             {
                 RectTransform row = CreateRect($"ScoreRow{i}", board.transform);
-                Place(row, new Vector2(0.5f, 1f), new Vector2(0f, -160f - (i * 46f)), new Vector2(400f, 44f));
+                Place(row, new Vector2(0.5f, 1f), new Vector2(0f, -170f - (i * 46f)), new Vector2(400f, 44f));
                 TextMeshProUGUI rowName = CreateText(row, "Name", null, 28f, TextAlignmentOptions.Left, TextLight);
                 Place(rowName.rectTransform, Center, new Vector2(-40f, 0f), new Vector2(320f, 44f));
                 rowName.textWrappingMode = TextWrappingModes.NoWrap;
@@ -311,20 +329,20 @@ namespace Escoba.Editor.Build
             Button play = CreateButton(safe, "PlayButton", "game.play", new Vector2(220f, 84f), 36f);
             Place((RectTransform)play.transform, Center, new Vector2(820f, -470f), new Vector2(220f, 84f));
             LargeButton(play, new Vector2(-30f, 10f));
-            play.image.color = Gold;
+            MakePrimary(play);
             Button menu = CreateButton(safe, "MenuButton", "game.menu", new Vector2(180f, 70f), 32f);
             Place((RectTransform)menu.transform, new Vector2(0f, 1f), new Vector2(110f, -55f), new Vector2(180f, 70f));
             LargeButton(menu, new Vector2(12f, -6f));
             var menuButton = menu.gameObject.AddComponent<GameMenuButton>();
 
             // Aviso grande
-            Image bannerBackground = CreateImage(safe, "Banner", new Color(0f, 0f, 0f, 0.6f), RoundedSprite);
+            Image bannerBackground = CreateImage(safe, "Banner", Color.white, PanelSprite);
             Place(bannerBackground.rectTransform, Center, new Vector2(0f, 20f), new Vector2(1100f, 200f));
             CanvasGroup bannerGroup = bannerBackground.gameObject.AddComponent<CanvasGroup>();
             bannerGroup.blocksRaycasts = false;
             TextMeshProUGUI bannerText = CreateText(bannerBackground.transform, "Text", null, 90f, TextAlignmentOptions.Center, Gold);
-            Stretch(bannerText.rectTransform, 10f);
-            bannerText.fontStyle = FontStyles.Bold;
+            Stretch(bannerText.rectTransform, 36f);
+            TitleStyle(bannerText);
             bannerText.enableAutoSizing = true;
             bannerText.fontSizeMin = 30f;
             bannerText.fontSizeMax = 90f;
@@ -390,23 +408,23 @@ namespace Escoba.Editor.Build
             RectTransform root = CreateRect("TutorialPanel", parent);
             Stretch(root);
 
-            Image content = CreateImage(root, "Content", PanelColor, RoundedSprite);
-            Place(content.rectTransform, Center, new Vector2(-735f, 75f), new Vector2(420f, 540f));
+            Image content = CreateImage(root, "Content", Color.white, PanelSprite);
+            Place(content.rectTransform, Center, new Vector2(-735f, 75f), new Vector2(440f, 560f));
 
             TextMeshProUGUI progress = CreateText(content.transform, "Progress", "tutorial.progress", 26f, TextAlignmentOptions.Center, Gold);
-            Place(progress.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(380f, 40f));
+            Place(progress.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(340f, 40f));
             TextMeshProUGUI body = CreateText(content.transform, "Body", "tutorial.intro", 30f, TextAlignmentOptions.TopLeft, TextLight);
-            Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(380f, 260f));
+            Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -205f), new Vector2(340f, 250f));
             AutoSize(body, 20f, 30f);
 
             Button next = CreateButton(content.transform, "NextButton", "tutorial.next", new Vector2(340f, 76f), 32f);
             Place((RectTransform)next.transform, new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(340f, 76f));
-            next.image.color = Gold;
+            MakePrimary(next);
             Button exit = CreateButton(content.transform, "ExitButton", "tutorial.exit", new Vector2(340f, 64f), 26f);
             Place((RectTransform)exit.transform, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(340f, 64f));
 
             // Aviso al tocar una carta no permitida (sobre el texto del paso).
-            Image notice = CreateImage(content.transform, "Notice", Gold, RoundedSprite);
+            Image notice = CreateImage(content.transform, "Notice", Color.white, Theme.ButtonPrimary);
             Place(notice.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 232f), new Vector2(380f, 60f));
             TextMeshProUGUI noticeText = CreateText(notice.transform, "Text", "tutorial.blocked", 24f, TextAlignmentOptions.Center, TextDark);
             Stretch(noticeText.rectTransform, 8f);
@@ -426,31 +444,33 @@ namespace Escoba.Editor.Build
 
         private static SeatPanelView BuildSeatPanel(RectTransform parent, string name, Vector2 position)
         {
-            Image highlight = CreateImage(parent, name, Gold, RoundedSprite);
+            Image highlight = CreateImage(parent, name, Gold, Theme.Frame);
             Place(highlight.rectTransform, Center, position, new Vector2(272f, 162f));
-            Image background = CreateImage(highlight.transform, "Background", SeatPanelColor, RoundedSprite);
-            Stretch(background.rectTransform, 6f);
+            Image background = CreateImage(highlight.transform, "Background", Color.white, SmallPanelSprite);
+            Stretch(background.rectTransform, 9f);
 
             TextMeshProUGUI playerName = CreateText(highlight.transform, "Name", null, 30f, TextAlignmentOptions.Left, TextLight);
-            Place(playerName.rectTransform, new Vector2(0.5f, 1f), new Vector2(-20f, -32f), new Vector2(210f, 44f));
+            Place(playerName.rectTransform, new Vector2(0.5f, 1f), new Vector2(-22f, -46f), new Vector2(160f, 40f));
             playerName.textWrappingMode = TextWrappingModes.NoWrap;
             playerName.overflowMode = TextOverflowModes.Ellipsis;
 
-            Image dealer = CreateImage(highlight.transform, "DealerBadge", Gold, RoundedSprite);
-            Place(dealer.rectTransform, new Vector2(1f, 1f), new Vector2(-38f, -32f), new Vector2(64f, 32f));
+            Image dealer = CreateImage(highlight.transform, "DealerBadge", Color.white, Theme.ButtonPrimary);
+            Place(dealer.rectTransform, new Vector2(1f, 1f), new Vector2(-50f, -46f), new Vector2(76f, 34f));
             TextMeshProUGUI dealerLabel = CreateText(dealer.transform, "Label", "game.dealer", 18f, TextAlignmentOptions.Center, TextDark);
-            Stretch(dealerLabel.rectTransform, 2f);
+            Stretch(dealerLabel.rectTransform, 4f);
+            dealerLabel.rectTransform.offsetMin += new Vector2(0f, 4f);
+            dealerLabel.font = Theme.ButtonFont;
             dealerLabel.enableAutoSizing = true;
             dealerLabel.fontSizeMin = 10f;
-            dealerLabel.fontSizeMax = 18f;
+            dealerLabel.fontSizeMax = 20f;
 
             Image pileBack = CreateImage(highlight.transform, "PileBack", Color.white);
-            Place(pileBack.rectTransform, new Vector2(0f, 0f), new Vector2(52f, 56f), new Vector2(49f, 70f));
+            Place(pileBack.rectTransform, new Vector2(0f, 0f), new Vector2(62f, 62f), new Vector2(42f, 60f));
             pileBack.preserveAspect = true;
             TextMeshProUGUI pileCount = CreateText(highlight.transform, "PileCount", null, 26f, TextAlignmentOptions.Left, TextLight);
-            Place(pileCount.rectTransform, new Vector2(0f, 0f), new Vector2(170f, 74f), new Vector2(170f, 36f));
+            Place(pileCount.rectTransform, new Vector2(0f, 0f), new Vector2(165f, 80f), new Vector2(140f, 34f));
             TextMeshProUGUI escobas = CreateText(highlight.transform, "Escobas", null, 26f, TextAlignmentOptions.Left, Gold);
-            Place(escobas.rectTransform, new Vector2(0f, 0f), new Vector2(170f, 38f), new Vector2(170f, 36f));
+            Place(escobas.rectTransform, new Vector2(0f, 0f), new Vector2(165f, 46f), new Vector2(140f, 34f));
 
             var panel = highlight.gameObject.AddComponent<SeatPanelView>();
             SetField(panel, "_name", playerName);
@@ -467,11 +487,13 @@ namespace Escoba.Editor.Build
         {
             Image overlay = CreateImage(parent, "RoundSummary", OverlayColor, null, true);
             Stretch(overlay.rectTransform);
-            Image panel = CreateImage(overlay.transform, "Panel", PanelColor, RoundedSprite);
+            Image panel = CreateImage(overlay.transform, "Panel", Color.white, PanelSprite);
             Place(panel.rectTransform, Center, Vector2.zero, new Vector2(1440f, 860f));
 
             TextMeshProUGUI title = CreateText(panel.transform, "Title", null, 60f, TextAlignmentOptions.Center, Gold);
-            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(1200f, 80f));
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(1200f, 80f));
+            TitleStyle(title);
+            AddDivider(title);
 
             TextMeshProUGUI labels = CreateText(panel.transform, "Labels", null, 36f, TextAlignmentOptions.TopLeft, TextLight);
             Place(labels.rectTransform, new Vector2(0.5f, 1f), new Vector2(-400f, -470f), new Vector2(540f, 580f));
@@ -495,7 +517,7 @@ namespace Escoba.Editor.Build
 
             Button next = CreateButton(panel.transform, "NextButton", "summary.next", new Vector2(420f, 90f));
             Place((RectTransform)next.transform, new Vector2(0.5f, 0f), new Vector2(0f, 75f), new Vector2(420f, 90f));
-            next.image.color = Gold;
+            MakePrimary(next);
 
             CanvasGroup summaryGroup = overlay.gameObject.AddComponent<CanvasGroup>();
             var summary = overlay.gameObject.AddComponent<RoundSummaryPanel>();
@@ -514,12 +536,13 @@ namespace Escoba.Editor.Build
         {
             Image overlay = CreateImage(parent, "GameOver", OverlayColor, null, true);
             Stretch(overlay.rectTransform);
-            Image panel = CreateImage(overlay.transform, "Panel", PanelColor, RoundedSprite);
+            Image panel = CreateImage(overlay.transform, "Panel", Color.white, PanelSprite);
             Place(panel.rectTransform, Center, Vector2.zero, new Vector2(1000f, 680f));
 
             TextMeshProUGUI title = CreateText(panel.transform, "Title", null, 76f, TextAlignmentOptions.Center, Gold);
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(920f, 120f));
-            title.fontStyle = FontStyles.Bold;
+            TitleStyle(title);
+            AddDivider(title);
             title.enableAutoSizing = true;
             title.fontSizeMin = 40f;
             title.fontSizeMax = 76f;
@@ -530,7 +553,7 @@ namespace Escoba.Editor.Build
             Place((RectTransform)menu.transform, new Vector2(0.5f, 0f), new Vector2(-200f, 80f), new Vector2(340f, 90f));
             Button rematch = CreateButton(panel.transform, "RematchButton", "gameover.rematch", new Vector2(340f, 90f));
             Place((RectTransform)rematch.transform, new Vector2(0.5f, 0f), new Vector2(200f, 80f), new Vector2(340f, 90f));
-            rematch.image.color = Gold;
+            MakePrimary(rematch);
 
             var gameOver = overlay.gameObject.AddComponent<GameOverPanel>();
             SetField(gameOver, "_title", title);
@@ -546,10 +569,12 @@ namespace Escoba.Editor.Build
             // Opaco: no debe dejar ver ninguna carta mientras se pasa el dispositivo.
             Image overlay = CreateImage(parent, "PassScreen", FeltColor, null, true);
             Stretch(overlay.rectTransform);
+            Image card = CreateImage(overlay.transform, "Panel", Color.white, PanelSprite);
+            Place(card.rectTransform, Center, new Vector2(0f, 30f), new Vector2(1700f, 660f));
 
             TextMeshProUGUI title = CreateText(overlay.transform, "Title", null, 72f, TextAlignmentOptions.Center, Gold);
-            Place(title.rectTransform, Center, new Vector2(0f, 200f), new Vector2(1600f, 120f));
-            title.fontStyle = FontStyles.Bold;
+            Place(title.rectTransform, Center, new Vector2(0f, 210f), new Vector2(1560f, 120f));
+            TitleStyle(title);
             title.enableAutoSizing = true;
             title.fontSizeMin = 36f;
             title.fontSizeMax = 72f;
@@ -562,7 +587,7 @@ namespace Escoba.Editor.Build
 
             Button confirm = CreateButton(overlay.transform, "ConfirmButton", "pass.confirm", new Vector2(760f, 110f), 40f);
             Place((RectTransform)confirm.transform, Center, new Vector2(0f, -200f), new Vector2(760f, 110f));
-            confirm.image.color = Gold;
+            MakePrimary(confirm);
 
             var pass = overlay.gameObject.AddComponent<PassScreenPanel>();
             SetField(pass, "_title", title);
@@ -578,13 +603,13 @@ namespace Escoba.Editor.Build
             Image overlay = CreateImage(parent, "Pause", OverlayColor, null, true);
             Stretch(overlay.rectTransform);
 
-            Image content = CreateImage(overlay.transform, "Content", PanelColor, RoundedSprite, true);
+            Image content = CreateImage(overlay.transform, "Content", Color.white, PanelSprite, true);
             Place(content.rectTransform, Center, Vector2.zero, new Vector2(900f, 800f));
-            Label(content.rectTransform, "Title", "pause.title", 64f, new Vector2(0f, -80f), new Vector2(800f, 90f), Gold);
+            PanelTitle(content.rectTransform, "pause.title", 64f, new Vector2(0f, -80f), new Vector2(800f, 90f));
 
             Button resume = CreateButton(content.transform, "ResumeButton", "pause.resume", new Vector2(560f, 96f));
             Place((RectTransform)resume.transform, Center, new Vector2(0f, 175f), new Vector2(560f, 96f));
-            resume.image.color = Gold;
+            MakePrimary(resume);
             Button howTo = CreateButton(content.transform, "HowToPlayButton", "menu.how_to_play", new Vector2(560f, 96f));
             Place((RectTransform)howTo.transform, Center, new Vector2(0f, 60f), new Vector2(560f, 96f));
             Button settings = CreateButton(content.transform, "SettingsButton", "menu.settings", new Vector2(560f, 96f));
@@ -613,10 +638,10 @@ namespace Escoba.Editor.Build
         /// <summary>Panel de Ajustes (idioma, volúmenes, velocidad, pantalla completa). Se crea oculto.</summary>
         private static SettingsPanel BuildSettingsPanel(RectTransform parent)
         {
-            Image background = CreateImage(parent, "SettingsPanel", PanelColor, RoundedSprite, true);
+            Image background = CreateImage(parent, "SettingsPanel", Color.white, PanelSprite, true);
             RectTransform panel = background.rectTransform;
             Place(panel, Center, Vector2.zero, new Vector2(1300f, 1000f));
-            Label(panel, "Title", "menu.settings", 60f, new Vector2(0f, -60f), new Vector2(1000f, 80f), Gold);
+            PanelTitle(panel, "menu.settings", 60f, new Vector2(0f, -60f), new Vector2(1000f, 80f));
 
             const float labelX = -380f;
             const float controlX = 200f;
@@ -651,8 +676,8 @@ namespace Escoba.Editor.Build
             Place((RectTransform)fullscreen.transform, Center, new Vector2(controlX, 0f), new Vector2(controlWidth, 80f));
 
             Button close = CreateButton(panel, "CloseButton", "common.back", new Vector2(360f, 90f));
-            Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(360f, 90f));
-            close.image.color = Gold;
+            Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(0f, 74f), new Vector2(360f, 90f));
+            MakePrimary(close);
 
             var settingsPanel = background.gameObject.AddComponent<SettingsPanel>();
             SetField(settingsPanel, "_highContrastButton", highContrast);
@@ -669,6 +694,7 @@ namespace Escoba.Editor.Build
             SetField(settingsPanel, "_fullscreenButton", fullscreen);
             SetField(settingsPanel, "_fullscreenLabel", fullscreen.GetComponentInChildren<LocalizedText>());
             SetField(settingsPanel, "_closeButton", close);
+            SetField(settingsPanel, "_theme", Theme);
             background.gameObject.SetActive(false);
             return settingsPanel;
         }
@@ -676,11 +702,11 @@ namespace Escoba.Editor.Build
         /// <summary>Panel "Cómo se juega": título, texto, ejemplo con cartas y navegación. Se crea oculto.</summary>
         private static HowToPlayPanel BuildHowToPlayPanel(RectTransform parent)
         {
-            Image background = CreateImage(parent, "HowToPlayPanel", PanelColor, RoundedSprite, true);
+            Image background = CreateImage(parent, "HowToPlayPanel", Color.white, PanelSprite, true);
             RectTransform panel = background.rectTransform;
             Place(panel, Center, Vector2.zero, new Vector2(1640f, 980f));
 
-            TextMeshProUGUI title = Label(panel, "Title", "howto.goal.title", 58f, new Vector2(0f, -65f), new Vector2(1400f, 80f), Gold);
+            TextMeshProUGUI title = PanelTitle(panel, "howto.goal.title", 58f, new Vector2(0f, -65f), new Vector2(1400f, 80f));
             TextMeshProUGUI body = CreateText(panel, "Body", "howto.goal.body", 36f, TextAlignmentOptions.Top, TextLight);
             Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -235f), new Vector2(1440f, 230f));
             AutoSize(body, 24f, 36f);
@@ -714,7 +740,7 @@ namespace Escoba.Editor.Build
             Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(-200f, 85f), new Vector2(320f, 96f));
             Button next = CreateButton(panel, "NextButton", "howto.next", new Vector2(320f, 96f));
             Place((RectTransform)next.transform, new Vector2(0.5f, 0f), new Vector2(560f, 85f), new Vector2(320f, 96f));
-            next.image.color = Gold;
+            MakePrimary(next);
             Place(page.rectTransform, new Vector2(0.5f, 0f), new Vector2(180f, 85f), new Vector2(240f, 50f));
 
             var howTo = background.gameObject.AddComponent<HowToPlayPanel>();
@@ -740,10 +766,10 @@ namespace Escoba.Editor.Build
         /// </summary>
         private static OnlineLobbyPanel BuildOnlinePanel(RectTransform parent)
         {
-            Image background = CreateImage(parent, "OnlinePanel", PanelColor, RoundedSprite, true);
+            Image background = CreateImage(parent, "OnlinePanel", Color.white, PanelSprite, true);
             RectTransform panel = background.rectTransform;
             Place(panel, Center, Vector2.zero, new Vector2(1640f, 960f));
-            Label(panel, "Title", "online.title", 60f, new Vector2(0f, -50f), new Vector2(1200f, 76f), Gold);
+            PanelTitle(panel, "online.title", 60f, new Vector2(0f, -50f), new Vector2(1200f, 76f));
             TextMeshProUGUI status = CreateText(panel, "Status", "online.connecting", 32f, TextAlignmentOptions.Center, Gold);
             Place(status.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(1500f, 48f));
 
@@ -757,7 +783,7 @@ namespace Escoba.Editor.Build
 
             Button quick = CreateButton(entry, "QuickButton", "online.quick", new Vector2(360f, 70f), 32f);
             Place((RectTransform)quick.transform, new Vector2(0.5f, 1f), new Vector2(600f, -175f), new Vector2(360f, 70f));
-            quick.image.color = Gold;
+            MakePrimary(quick);
 
             const float leftX = -400f;
             Label(entry, "CreateTitle", "online.create_title", 42f, new Vector2(leftX, -265f), new Vector2(700f, 56f), Gold);
@@ -779,7 +805,7 @@ namespace Escoba.Editor.Build
 
             Button create = CreateButton(entry, "CreateButton", "online.create", new Vector2(420f, 90f));
             Place((RectTransform)create.transform, new Vector2(0.5f, 1f), new Vector2(leftX, -775f), new Vector2(420f, 90f));
-            create.image.color = Gold;
+            MakePrimary(create);
 
             const float rightX = 480f;
             Label(entry, "JoinTitle", "online.join_title", 42f, new Vector2(rightX, -265f), new Vector2(700f, 56f), Gold);
@@ -788,7 +814,7 @@ namespace Escoba.Editor.Build
             codeInput.characterLimit = 9;
             Button join = CreateButton(entry, "JoinButton", "online.join", new Vector2(420f, 80f));
             Place((RectTransform)join.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -438f), new Vector2(420f, 80f));
-            join.image.color = Gold;
+            MakePrimary(join);
 
             // Salas abiertas: hasta 4 filas (anfitrión, tipo de partida y botón Unirse).
             Label(entry, "RoomsTitle", "online.rooms.title", 34f, new Vector2(rightX, -520f), new Vector2(620f, 48f), Gold);
@@ -798,14 +824,14 @@ namespace Escoba.Editor.Build
             var roomRowButtons = new Object[roomRowCount];
             for (int i = 0; i < roomRowCount; i++)
             {
-                Image rowBackground = CreateImage(entry, $"RoomRow{i}", new Color(1f, 1f, 1f, 0.1f), RoundedSprite);
+                Image rowBackground = CreateImage(entry, $"RoomRow{i}", Color.white, Theme.TableSlot);
                 Place(rowBackground.rectTransform, new Vector2(0.5f, 1f), new Vector2(rightX, -595f - (i * 74f)), new Vector2(620f, 66f));
                 TextMeshProUGUI rowText = CreateText(rowBackground.transform, "Text", null, 26f, TextAlignmentOptions.Left, TextLight);
                 Place(rowText.rectTransform, new Vector2(0f, 0.5f), new Vector2(230f, 0f), new Vector2(440f, 62f));
                 AutoSize(rowText, 15f, 26f);
                 Button rowJoin = CreateButton(rowBackground.transform, "JoinRowButton", "online.join", new Vector2(150f, 52f), 28f);
                 Place((RectTransform)rowJoin.transform, new Vector2(1f, 0.5f), new Vector2(-83f, 0f), new Vector2(150f, 52f));
-                rowJoin.image.color = Gold;
+                MakePrimary(rowJoin);
                 roomRows[i] = rowBackground.gameObject;
                 roomRowTexts[i] = rowText;
                 roomRowButtons[i] = rowJoin;
@@ -822,7 +848,7 @@ namespace Escoba.Editor.Build
             Stretch(room, 0f);
             TextMeshProUGUI code = CreateText(room, "Code", "online.room_code", 80f, TextAlignmentOptions.Center, Gold);
             Place(code.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -240f), new Vector2(1500f, 110f));
-            code.fontStyle = FontStyles.Bold;
+            TitleStyle(code);
             TextMeshProUGUI share = CreateText(room, "ShareHint", "online.share_code", 32f, TextAlignmentOptions.Center, TextLight);
             Place(share.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -330f), new Vector2(1400f, 48f));
             var seatTexts = new Object[4];
@@ -839,7 +865,7 @@ namespace Escoba.Editor.Build
             Place(note.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -770f), new Vector2(1400f, 44f));
             Button start = CreateButton(hostControls, "StartButton", "setup.start", new Vector2(360f, 96f));
             Place((RectTransform)start.transform, new Vector2(0.5f, 0f), new Vector2(220f, 85f), new Vector2(360f, 96f));
-            start.image.color = Gold;
+            MakePrimary(start);
 
             TextMeshProUGUI clientHint = CreateText(room, "ClientHint", "online.waiting_host", 34f, TextAlignmentOptions.Center, Gold);
             Place(clientHint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -770f), new Vector2(1400f, 50f));
@@ -870,16 +896,17 @@ namespace Escoba.Editor.Build
             SetField(lobby, "_startButton", start);
             SetField(lobby, "_leaveButton", leave);
             SetField(lobby, "_status", status.GetComponent<LocalizedText>());
+            SetField(lobby, "_theme", Theme);
             background.gameObject.SetActive(false);
             return lobby;
         }
 
         private static CreditsPanel BuildCreditsPanel(RectTransform parent)
         {
-            Image background = CreateImage(parent, "CreditsPanel", PanelColor, RoundedSprite, true);
+            Image background = CreateImage(parent, "CreditsPanel", Color.white, PanelSprite, true);
             RectTransform panel = background.rectTransform;
             Place(panel, Center, Vector2.zero, new Vector2(1640f, 980f));
-            Label(panel, "Title", "menu.credits", 58f, new Vector2(0f, -65f), new Vector2(1400f, 80f), Gold);
+            PanelTitle(panel, "menu.credits", 58f, new Vector2(0f, -65f), new Vector2(1400f, 80f));
 
             TextMeshProUGUI body = CreateText(panel, "Body", "credits.body", 30f, TextAlignmentOptions.Top, TextLight);
             Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -490f), new Vector2(1480f, 700f));
@@ -888,7 +915,7 @@ namespace Escoba.Editor.Build
 
             Button close = CreateButton(panel, "CloseButton", "common.back", new Vector2(360f, 96f));
             Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(0f, 85f), new Vector2(360f, 96f));
-            close.image.color = Gold;
+            MakePrimary(close);
 
             var credits = background.gameObject.AddComponent<CreditsPanel>();
             SetField(credits, "_closeButton", close);
@@ -1010,6 +1037,15 @@ namespace Escoba.Editor.Build
         {
             TextMeshProUGUI text = CreateText(parent, name, key, size, TextAlignmentOptions.Center, color);
             Place(text.rectTransform, new Vector2(0.5f, 1f), position, dimensions);
+            return text;
+        }
+
+        /// <summary>Título de panel: Alegreya SC dorada con sombra y adorno debajo.</summary>
+        private static TextMeshProUGUI PanelTitle(RectTransform parent, string key, float size, Vector2 position, Vector2 dimensions)
+        {
+            TextMeshProUGUI text = Label(parent, "Title", key, size, position + new Vector2(0f, -6f), dimensions, Gold);
+            TitleStyle(text);
+            AddDivider(text);
             return text;
         }
 

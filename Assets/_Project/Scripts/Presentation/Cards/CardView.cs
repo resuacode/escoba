@@ -12,11 +12,25 @@ namespace Escoba.Presentation
     /// se resalta, se anima entre posiciones y notifica toques y arrastres. No conoce las reglas.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
-    public sealed class CardView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public sealed class CardView : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler,
+        IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         [SerializeField] private Image _image;
         [SerializeField] private Image _highlight;
         [SerializeField] private Image _shade;
+
+        [Header("Elevación (hover o pulsación)")]
+        [Tooltip("Parte visual que se eleva (cara, resaltado y sombreado). La zona de toque no se mueve.")]
+        [SerializeField] private RectTransform _visual;
+        [Tooltip("Sombra sobre la mesa; se queda abajo al elevar la carta.")]
+        [SerializeField] private Image _shadow;
+        [SerializeField] private float _liftHeight = 18f;
+        [SerializeField] private float _liftScale = 1.04f;
+        [SerializeField] private float _liftDuration = 0.1f;
+        [SerializeField] private Vector2 _shadowOffset = new Vector2(4f, -6f);
+        [SerializeField] private Vector2 _liftedShadowOffset = new Vector2(8f, -10f);
+        [SerializeField] private float _shadowAlpha = 0.8f;
+        [SerializeField] private float _liftedShadowAlpha = 0.55f;
         [SerializeField] private Color _candidateColor = new Color(0.35f, 0.85f, 1f, 0.9f);
         [SerializeField] private Color _selectedColor = new Color(1f, 0.85f, 0.2f, 1f);
 
@@ -33,6 +47,8 @@ namespace Escoba.Presentation
         private CardSkin _skin;
         private RectTransform _rect;
         private Coroutine _move;
+        private Coroutine _lift;
+        private float _liftAmount;
         private Canvas _canvas;
 
         /// <summary>Toque o clic sobre la carta.</summary>
@@ -46,6 +62,21 @@ namespace Escoba.Presentation
 
         /// <summary>El puntero entra en la carta (ratón por encima, o inicio de un toque).</summary>
         public event Action<CardView, PointerEventData> PointerEntered;
+
+        /// <summary>El puntero sale de la carta.</summary>
+        public event Action<CardView, PointerEventData> PointerExited;
+
+        /// <summary>Se pulsa la carta (botón del ratón o dedo).</summary>
+        public event Action<CardView, PointerEventData> PointerPressed;
+
+        /// <summary>Se suelta la pulsación que empezó en la carta.</summary>
+        public event Action<CardView, PointerEventData> PointerReleased;
+
+        /// <summary>Si la carta está (o va a quedar) elevada por hover o pulsación.</summary>
+        public bool Lifted { get; private set; }
+
+        /// <summary>Parte visual elevable (pruebas).</summary>
+        public RectTransform Visual => _visual;
 
         /// <summary>RectTransform de la carta.</summary>
         public RectTransform Rect => _rect != null ? _rect : (_rect = (RectTransform)transform);
@@ -72,6 +103,7 @@ namespace Escoba.Presentation
             SetFaceUp(faceUp);
             SetHighlight(CardHighlight.None);
             SetDimmed(false);
+            SetLifted(false, false);
             DragEnabled = false;
         }
 
@@ -193,6 +225,85 @@ namespace Escoba.Presentation
             PointerEntered?.Invoke(this, eventData);
         }
 
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            PointerExited?.Invoke(this, eventData);
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            PointerPressed?.Invoke(this, eventData);
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            PointerReleased?.Invoke(this, eventData);
+        }
+
+        /// <summary>
+        /// Eleva la parte visual de la carta (sube, crece un poco y deja la sombra abajo) o la
+        /// devuelve a su sitio. No mueve la carta ni su zona de toque: no interfiere con la
+        /// colocación de la mano ni provoca parpadeos al pasar el ratón por el borde.
+        /// </summary>
+        public void SetLifted(bool lifted, bool animate = true)
+        {
+            if (Lifted == lifted && _lift == null && Mathf.Approximately(_liftAmount, lifted ? 1f : 0f))
+            {
+                return;
+            }
+
+            Lifted = lifted;
+            if (_lift != null)
+            {
+                StopCoroutine(_lift);
+                _lift = null;
+            }
+
+            if (!animate || !isActiveAndEnabled || _liftDuration <= 0f)
+            {
+                ApplyLift(lifted ? 1f : 0f);
+                return;
+            }
+
+            _lift = StartCoroutine(LiftRoutine(lifted ? 1f : 0f));
+        }
+
+        private IEnumerator LiftRoutine(float target)
+        {
+            float start = _liftAmount;
+            float time = 0f;
+            float duration = _liftDuration * Mathf.Abs(target - start);
+            while (time < duration)
+            {
+                time += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(time / duration);
+                float eased = 1f - ((1f - t) * (1f - t));
+                ApplyLift(Mathf.Lerp(start, target, eased));
+                yield return null;
+            }
+
+            ApplyLift(target);
+            _lift = null;
+        }
+
+        private void ApplyLift(float amount)
+        {
+            _liftAmount = amount;
+            if (_visual != null)
+            {
+                _visual.anchoredPosition = new Vector2(0f, _liftHeight * amount);
+                _visual.localScale = Vector3.one * Mathf.Lerp(1f, _liftScale, amount);
+            }
+
+            if (_shadow != null)
+            {
+                _shadow.rectTransform.anchoredPosition = Vector2.Lerp(_shadowOffset, _liftedShadowOffset, amount);
+                Color color = _shadow.color;
+                color.a = Mathf.Lerp(_shadowAlpha, _liftedShadowAlpha, amount);
+                _shadow.color = color;
+            }
+        }
+
         public void OnBeginDrag(PointerEventData eventData)
         {
             if (!DragEnabled)
@@ -239,6 +350,12 @@ namespace Escoba.Presentation
         private void OnDisable()
         {
             _move = null;
+            if (_lift != null)
+            {
+                _lift = null;
+                ApplyLift(Lifted ? 1f : 0f);
+            }
+
             AccessibilityOptions.Changed -= ApplyAccessibility;
         }
 

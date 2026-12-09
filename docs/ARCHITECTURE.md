@@ -87,11 +87,12 @@ sequenceDiagram
 
 **Hot-seat (M3)**: con ≥2 humanos, `GameController` muestra `PassScreenPanel` antes de cada turno humano, llama a `TablePresenter.SetViewer(view, reveal: true)` (recoloca la mesa desde ese jugador a partir de su `PlayerView`) y, tras su jugada, `SetViewerHandRevealed(false)`. Los repartos al jugador que mira llegan boca abajo mientras no sea su turno. Con un solo humano, el punto de vista es fijo.
 | `CardSkin` | Presentation | Sprites por id de carta + dorso. |
+| `UiTheme` | Presentation | Paleta, sprites 9‑slice de paneles/botones y fuentes de la interfaz (`Data/UI/UiTheme.asset`). |
 | `RulesPreset`, `GameSettings` | App | ScriptableObjects de datos (`Assets/_Project/Data/`). |
 | `AppContext` + `SceneBootstrap` | App | Servicios compartidos (ajustes, preferencias, localización) inicializados desde cualquier escena; sin estado de partida. |
 | `MainMenuController`, `BootLoader`, `GameMenuButton` | App | Navegación entre escenas. |
 
-**Escenas generadas por código**: `Escoba.Editor.Build.SceneBuilder` (menú `Escoba/Build/Rebuild All`) crea `Boot`, `MainMenu`, `Game` y `Prefabs/CardView.prefab`, y `DefaultAssetsBuilder` crea presets, `CardSkin_Kenney` y `GameSettings`. Los cambios de maquetación se hacen en el constructor (reproducible y revisable en git), no a mano en la escena.
+**Escenas generadas por código**: `Escoba.Editor.Build.SceneBuilder` (menú `Escoba/Build/Rebuild All`) crea `Boot`, `MainMenu`, `Game` y `Prefabs/CardView.prefab`, y `DefaultAssetsBuilder` crea presets, `CardSkin_Kenney`, el tema de interfaz (`UiThemeBuilder`: fuentes TMP estáticas y `UiTheme`) y `GameSettings`. Los sprites de interfaz (`Art/UI`) los genera `UiSpriteGenerator` (`Escoba/Build/Generate UI Sprites`) y se importan como pixel art con sus bordes 9‑slice (`UiArtPostprocessor`). Los cambios de maquetación se hacen en el constructor (reproducible y revisable en git), no a mano en la escena.
 
 ## Capa de red (M6, en curso)
 Carpeta `Assets/_Project/Scripts/Net/`, namespace `Escoba.Net` (C# puro). Funciona sin Photon: el transporte es una interfaz mínima y Fusion se enchufará debajo.

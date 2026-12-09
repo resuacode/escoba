@@ -4,6 +4,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Unreleased]
 
+### Added
+- **Nuevo aspecto visual (tema de partida de cartas tradicional)**: tapete con grano y viñeta, paneles con marco de madera y filete dorado, botones de papel con bisel (normal/encima/pulsado/desactivado), botón principal dorado, opciones elegidas con doble filete dorado (no solo color), campos, deslizadores y adornos bajo los títulos. Todo en pixel art 9‑slice a la misma escala que las cartas (×3), generado por código (`Escoba/Build/Generate UI Sprites`, `Art/UI/*.png`, sustituibles a mano).
+- **Tipografía**: Alegreya SC (títulos, con sombra) y Alegreya Sans (textos y botones), OFL, con cifras de caja alta para que «0» no parezca «o» (`Art/Fonts/README.md`). Atlas TMP estáticos con todos los caracteres de es/gl/en; LiberationSans queda de respaldo.
+- **Tema centralizado** `UiTheme` (`Data/UI/UiTheme.asset`): paleta, sprites y fuentes en un solo sitio; lo usan el constructor de escenas y los paneles de opciones.
+- **Carta elevada al pasar el ratón** por la mano propia en tu turno (sube, crece un poco y deja la sombra en la mesa); en táctil se eleva mientras el dedo la pulsa o la arrastra. La zona de toque no se mueve, así que no parpadea en el borde.
+- Sombra bajo todas las cartas; el marco del jugador en turno late suavemente (fijo en alto contraste); la etiqueta de los botones se hunde al pulsar.
+
+### Changed
+- `MainMenuController`, `OnlineLobbyPanel` y `SettingsPanel` marcan la opción elegida con `UiTheme.MarkChoice` en lugar de colores propios.
+- Prefab de carta: `HitArea` (toque) + `Shadow` + `Visual` (`Highlight`, `Face`, `Shade`).
+- `Art/Table/table_background.png` existe ya (tapete generado); puede sustituirse por uno dibujado a mano.
+
 ## [0.7.0-beta.3] - 2026-12-09
 
 ### Added

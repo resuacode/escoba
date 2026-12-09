@@ -346,6 +346,7 @@ namespace Escoba.Presentation
                 view.DragEnabled = false;
                 view.SetHighlight(CardHighlight.None);
                 view.SetDimmed(false);
+                view.SetLifted(false);
             }
 
             _hud.SetHint(null);
@@ -509,6 +510,9 @@ namespace Escoba.Presentation
                 view.DragStarted += OnCardDragStarted;
                 view.DragEnded += OnCardDragEnded;
                 view.PointerEntered += OnCardPointerEntered;
+                view.PointerExited += OnCardPointerExited;
+                view.PointerPressed += OnCardPointerPressed;
+                view.PointerReleased += OnCardPointerReleased;
                 _faceViews.Add(card.Id, view);
             }
 
@@ -836,6 +840,11 @@ namespace Escoba.Presentation
                 CardHighlight highlight = _selection.SelectedCard == card ? CardHighlight.Selected
                     : IsGuided(card) ? CardHighlight.Candidate : CardHighlight.None;
                 _faceViews[card.Id].SetHighlight(highlight);
+                if (_selection.SelectedCard == card)
+                {
+                    // La seleccionada ya sube entera (_selectedLift): sin elevación extra.
+                    _faceViews[card.Id].SetLifted(false);
+                }
             }
 
             foreach (Card card in _table)
@@ -915,13 +924,22 @@ namespace Escoba.Presentation
         /// </summary>
         private void OnCardPointerEntered(CardView view, PointerEventData eventData)
         {
-            if (!view.Card.HasValue || !_revealViewerHand || !_viewerHand.Contains(view.Card.Value) || view.IsMoving)
+            if (!view.Card.HasValue || !_revealViewerHand || !_viewerHand.Contains(view.Card.Value))
             {
                 return;
             }
 
-            if (eventData is UnityEngine.InputSystem.UI.ExtendedPointerEventData extended
-                && extended.pointerType != UnityEngine.InputSystem.UI.UIPointerType.MouseOrPen)
+            if (!IsMouse(eventData))
+            {
+                return;
+            }
+
+            if (CanLift(view))
+            {
+                view.SetLifted(true);
+            }
+
+            if (view.IsMoving)
             {
                 return;
             }
@@ -934,6 +952,49 @@ namespace Escoba.Presentation
 
             _lastHoverSound = now;
             Sounds.Play(SoundCue.CardHover);
+        }
+
+        private void OnCardPointerExited(CardView view, PointerEventData eventData)
+        {
+            if (IsMouse(eventData) && !eventData.dragging)
+            {
+                view.SetLifted(false);
+            }
+        }
+
+        /// <summary>En táctil no hay "pasar por encima": la carta se eleva mientras el dedo la pulsa.</summary>
+        private void OnCardPointerPressed(CardView view, PointerEventData eventData)
+        {
+            if (!IsMouse(eventData) && CanLift(view))
+            {
+                view.SetLifted(true);
+            }
+        }
+
+        private void OnCardPointerReleased(CardView view, PointerEventData eventData)
+        {
+            if (!IsMouse(eventData))
+            {
+                view.SetLifted(false);
+            }
+        }
+
+        /// <summary>
+        /// Solo se elevan las cartas de la mano propia, boca arriba, en su turno, no seleccionadas
+        /// y permitidas por la guía del tutorial.
+        /// </summary>
+        private bool CanLift(CardView view)
+        {
+            return _selection != null && view.Card.HasValue && _revealViewerHand
+                   && _viewerHand.Contains(view.Card.Value)
+                   && _selection.SelectedCard != view.Card.Value
+                   && !IsBlockedByGuide(view.Card.Value);
+        }
+
+        private static bool IsMouse(PointerEventData eventData)
+        {
+            return !(eventData is UnityEngine.InputSystem.UI.ExtendedPointerEventData extended)
+                   || extended.pointerType == UnityEngine.InputSystem.UI.UIPointerType.MouseOrPen;
         }
 
         private void OnCardDragStarted(CardView view)
@@ -963,6 +1024,7 @@ namespace Escoba.Presentation
                 }
             }
 
+            view.SetLifted(false);
             LayoutViewerHand(true);
         }
 

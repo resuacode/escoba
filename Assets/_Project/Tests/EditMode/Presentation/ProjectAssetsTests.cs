@@ -89,5 +89,52 @@ namespace Escoba.Tests.EditMode
             Assert.That(importer.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed));
             Assert.That(importer.mipmapEnabled, Is.False);
         }
+
+        [Test]
+        public void UiTheme_HasAllSpritesAndFonts()
+        {
+            var theme = AssetDatabase.LoadAssetAtPath<UiTheme>(UiThemeBuilder.ThemePath);
+            Assert.That(theme, Is.Not.Null, "Falta UiTheme: ejecuta Escoba/Build/Rebuild All");
+            Sprite[] sprites =
+            {
+                theme.Panel, theme.PanelSmall, theme.TableSlot, theme.Frame, theme.Divider, theme.CardShadow,
+                theme.Button, theme.ButtonHover, theme.ButtonPressed, theme.ButtonDisabled, theme.ButtonSelected,
+                theme.ButtonPrimary, theme.ButtonPrimaryHover, theme.ButtonPrimaryPressed,
+                theme.InputField, theme.SliderTrack, theme.SliderFill, theme.SliderHandle,
+            };
+            Assert.That(sprites.All(s => s != null), Is.True, "algún sprite del tema está vacío");
+            Assert.That(theme.TitleFont, Is.Not.Null);
+            Assert.That(theme.TitleMaterial, Is.Not.Null);
+            Assert.That(theme.BodyFont, Is.Not.Null);
+            Assert.That(theme.ButtonFont, Is.Not.Null);
+        }
+
+        [Test]
+        public void UiSprites_ArePixelArtWithNineSliceBorders()
+        {
+            foreach (var entry in Escoba.Editor.Art.UiSpriteGenerator.Borders)
+            {
+                string path = $"{Escoba.Editor.Art.UiSpriteGenerator.UiFolder}/{entry.Key}.png";
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                Assert.That(importer, Is.Not.Null, $"falta {path}");
+                Assert.That(importer.filterMode, Is.EqualTo(FilterMode.Point), path);
+                Assert.That(importer.textureCompression, Is.EqualTo(TextureImporterCompression.Uncompressed), path);
+                Assert.That(importer.mipmapEnabled, Is.False, path);
+                Assert.That(importer.spriteBorder, Is.EqualTo(entry.Value), path);
+            }
+        }
+
+        [Test]
+        public void UiFonts_ContainEveryLocalizedCharacter()
+        {
+            var theme = AssetDatabase.LoadAssetAtPath<UiTheme>(UiThemeBuilder.ThemePath);
+            string characters = UiThemeBuilder.CharacterSet();
+            foreach (TMPro.TMP_FontAsset font in new[] { theme.TitleFont, theme.BodyFont, theme.ButtonFont })
+            {
+                Assert.That(font.atlasPopulationMode, Is.EqualTo(TMPro.AtlasPopulationMode.Static), $"{font.name} debe ser estática");
+                string missing = new string(characters.Where(c => !font.HasCharacter(c, false, false)).ToArray());
+                Assert.That(missing, Is.Empty, $"{font.name} no tiene estos caracteres");
+            }
+        }
     }
 }

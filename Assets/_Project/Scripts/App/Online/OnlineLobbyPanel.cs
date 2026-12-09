@@ -60,8 +60,8 @@ namespace Escoba.App
 
         [Header("Estado")]
         [SerializeField] private LocalizedText _status;
-        [SerializeField] private Color _selectedColor = new Color(0.95f, 0.78f, 0.25f, 1f);
-        [SerializeField] private Color _normalColor = Color.white;
+        [Tooltip("Tema de interfaz: marca la opción elegida con su sprite.")]
+        [SerializeField] private UiTheme _theme;
 
         private Action _onClosed;
         private bool _wired;
@@ -399,15 +399,15 @@ namespace Escoba.App
         {
             for (int i = 0; i < _playerCountButtons.Length; i++)
             {
-                _playerCountButtons[i].image.color = i + 2 == _playerCount ? _selectedColor : _normalColor;
+                UiTheme.MarkChoice(_theme, _playerCountButtons[i], i + 2 == _playerCount);
             }
 
-            _modeButtons[0].image.color = _teams ? _normalColor : _selectedColor;
-            _modeButtons[1].image.color = _teams ? _selectedColor : _normalColor;
+            UiTheme.MarkChoice(_theme, _modeButtons[0], !_teams);
+            UiTheme.MarkChoice(_theme, _modeButtons[1], _teams);
             _modeButtons[1].interactable = _playerCount == MaxSeats && !_busy;
             for (int i = 0; i < _presetButtons.Length; i++)
             {
-                _presetButtons[i].image.color = i == _presetIndex ? _selectedColor : _normalColor;
+                UiTheme.MarkChoice(_theme, _presetButtons[i], i == _presetIndex);
             }
 
             _createButton.interactable = !_busy;

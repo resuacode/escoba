@@ -375,6 +375,34 @@ namespace Escoba.Tests.PlayMode
             user.SetLargeUi(previousLarge);
         }
 
+        [UnityTest]
+        public IEnumerator CardHover_PointerEnterExit_LiftsVisualOnly()
+        {
+            yield return EnsureAppContext();
+            GameController controller = null;
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy), false, 40f, c => controller = c);
+            var table = Object.FindFirstObjectByType<TablePresenter>();
+            yield return WaitFor(() => table.IsWaitingForHuman, 20f);
+            Assert.That(table.IsWaitingForHuman, Is.True);
+
+            Card first = controller.ViewFor(table.ViewerSeat).Hand[0];
+            CardView card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None).First(v => v.Card.HasValue && v.Card.Value == first);
+            yield return WaitFor(() => !card.IsMoving, 5f);
+            Vector2 rootPosition = card.Rect.anchoredPosition;
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+
+            card.OnPointerEnter(pointer);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(card.Lifted, Is.True, "la carta de la mano se eleva al pasar el ratón");
+            Assert.That(card.Visual.anchoredPosition.y, Is.GreaterThan(0f));
+            Assert.That(card.Rect.anchoredPosition, Is.EqualTo(rootPosition), "la carta (y su zona de toque) no se mueve");
+
+            card.OnPointerExit(pointer);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(card.Lifted, Is.False);
+            Assert.That(card.Visual.anchoredPosition.y, Is.EqualTo(0f).Within(0.01f));
+        }
+
         private static void AssertNoMissingTexts()
         {
             foreach (TMP_Text text in Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))

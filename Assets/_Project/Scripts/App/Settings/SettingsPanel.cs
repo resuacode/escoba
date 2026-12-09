@@ -33,8 +33,8 @@ namespace Escoba.App
         [SerializeField] private Button _fullscreenButton;
         [SerializeField] private LocalizedText _fullscreenLabel;
         [SerializeField] private Button _closeButton;
-        [SerializeField] private Color _selectedColor = new Color(0.95f, 0.78f, 0.25f, 1f);
-        [SerializeField] private Color _normalColor = Color.white;
+        [Tooltip("Tema de interfaz: marca la opción elegida con su sprite.")]
+        [SerializeField] private UiTheme _theme;
 
         private readonly List<string> _languages = new List<string>();
         private Action _onClosed;
@@ -174,7 +174,7 @@ namespace Escoba.App
             for (int i = 0; i < _languages.Count && i < _languageButtons.Length; i++)
             {
                 string code = _languages[i];
-                _languageButtons[i].image.color = code == user.Language ? _selectedColor : _normalColor;
+                UiTheme.MarkChoice(_theme, _languageButtons[i], code == user.Language);
                 TMP_Text label = _languageButtons[i].GetComponentInChildren<TMP_Text>();
                 if (label != null && service != null)
                 {
@@ -186,7 +186,7 @@ namespace Escoba.App
             _sfxSlider.SetValueWithoutNotify(Mathf.Round(user.SfxVolume * VolumeSteps));
             for (int i = 0; i < _speedButtons.Length; i++)
             {
-                _speedButtons[i].image.color = i == (int)user.Speed ? _selectedColor : _normalColor;
+                UiTheme.MarkChoice(_theme, _speedButtons[i], i == (int)user.Speed);
             }
 
             SetToggle(_highContrastButton, _highContrastLabel, user.HighContrast);
@@ -198,7 +198,7 @@ namespace Escoba.App
         private void SetToggle(Button button, LocalizedText label, bool on)
         {
             label.Set(on ? "settings.on" : "settings.off");
-            button.image.color = on ? _selectedColor : _normalColor;
+            UiTheme.MarkChoice(_theme, button, on);
         }
 
         private static bool ContainsLanguage(IReadOnlyList<string> available, string code)

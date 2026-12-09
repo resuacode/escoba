@@ -11,6 +11,7 @@ El juego es **pixel art**: se dibuja a tamaño pequeño y se amplía por múltip
 | Cartas (40 caras) | **60 × 90 px** cada una | PNG 32 bits con transparencia | `Assets/_Project/Art/Cards/Spanish/oros_01.png`… |
 | Dorso de carta | **60 × 90 px** | PNG 32 bits | `Assets/_Project/Art/Cards/Spanish/dorso.png` |
 | Fondo de mesa | **720 × 360 px** (lo importante en el centro 480 × 320) | PNG | `Assets/_Project/Art/Table/table_background.png` |
+| Interfaz (paneles, botones, adornos) | Pequeños, 9‑slice (ver abajo) | PNG con transparencia | `Assets/_Project/Art/UI/*.png` |
 | Icono de la app | **1024 × 1024 px** | PNG **sin transparencia** | `Assets/_Project/Art/Branding/icon_1024.png` |
 | Icono adaptativo Android (fondo) | **432 × 432 px** | PNG sin transparencia | `Assets/_Project/Art/Branding/icon_android_background.png` |
 | Icono adaptativo Android (primer plano) | **432 × 432 px**, dibujo dentro del círculo central de **264 px** | PNG con transparencia | `Assets/_Project/Art/Branding/icon_android_foreground.png` |
@@ -30,9 +31,26 @@ El juego es **pixel art**: se dibuja a tamaño pequeño y se amplía por múltip
   - en móviles 20:9 se ve todo el ancho y se recorta un poco arriba y abajo (unos 18 px de dibujo por lado);
   - en tablets 4:3 se ve solo el centro 480 × 360.
 - Pon los detalles importantes (logo grabado en el tapete, adornos) en el centro **480 × 320**, que se ve en todas las pantallas. Los bordes deben poder recortarse sin que se note.
-- La mesa central (zona de cartas, 1000 × 440 en el diseño) se sigue dibujando encima como un rectángulo verde. Si tu fondo ya la incluye, dímelo y la quito.
+- La mesa central (zona de cartas, 1000 × 440 en el diseño) se dibuja encima como un hueco hundido (`Art/UI/table_slot.png`). Si tu fondo ya la incluye, dímelo y la quito.
 - Colores oscuros o medios: encima van cartas claras, textos blancos y dorados.
-- **Cómo se integra:** deja el fichero en `Assets/_Project/Art/Table/table_background.png` y ejecuta `Escoba → Build → Rebuild All`. Se importa solo como pixel art (filtro Point, sin compresión) y se pone en el menú y en la mesa. Sin el fichero, se usa el color de tapete actual.
+- **Cómo se integra:** deja el fichero en `Assets/_Project/Art/Table/table_background.png` y ejecuta `Escoba → Build → Rebuild All`. Se importa solo como pixel art (filtro Point, sin compresión) y se pone en el menú y en la mesa. El fichero actual es un tapete generado por código; `Generate UI Sprites` no lo sobrescribe (para volver a generarlo: `Escoba → Build → Regenerate Table Background`).
+
+## Interfaz (paneles y botones)
+- Pixel art a escala **×3** (como las cartas en mano): cada píxel de dibujo ocupa 3 unidades del diseño de 1920×1080.
+- Se generan con `Escoba → Build → Generate UI Sprites` (`Scripts/Editor/Art/UiSpriteGenerator.cs`) con la paleta [escoba_palette.gpl](escoba_palette.gpl). Puedes retocarlos o redibujarlos a mano **con el mismo tamaño**; ese menú los sobrescribe, así que no lo ejecutes después de retocarlos.
+- Son **9‑slice**: las esquinas no se estiran y los lados se repiten en una dirección. El centro y los bordes deben ser uniformes en la dirección en que se estiran.
+
+| Fichero | Tamaño | Bordes (izq., abajo, dcha., arriba) | Uso |
+|---|---|---|---|
+| `panel.png` | 32 × 32 | 9 | Paneles (madera, filete dorado, fondo de tapete) |
+| `panel_small.png` | 24 × 24 | 7 | Fichas de asiento y marcador |
+| `button*.png` (8 estados) | 16 × 18 | 4, 6, 4, 4 | Botones: normal, encima, pulsado, desactivado, elegido y principal (dorado) normal/encima/pulsado |
+| `input_field.png`, `frame.png` | 16 × 16 | 4 | Campo de texto; placa blanca que se tiñe (resaltado de carta y turno) |
+| `table_slot.png`, `card_shadow.png` | 16 × 16, 12 × 12 | 5 | Hueco de la mesa; sombra de carta |
+| `slider_track.png`, `slider_fill.png` | 12 × 10 | 4 | Deslizadores |
+| `slider_handle.png`, `divider.png` | 10 × 12, 72 × 9 | — | Tirador; adorno bajo los títulos |
+
+- Los bordes 9‑slice están en `UiSpriteGenerator.Borders`; si cambias el tamaño de un sprite, cámbialos ahí y ejecuta `Rebuild All`.
 
 ## Icono de la app
 - **1024 × 1024 px, sin transparencia** (iOS no la admite y Android la rellena de negro). Unity genera desde él todos los tamaños de Windows, Android y web.

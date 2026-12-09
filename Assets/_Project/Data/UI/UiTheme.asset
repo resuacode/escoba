@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4442aacbd786a334fb60d2b35feef62e, type: 3}
+  m_Name: UiTheme
+  m_EditorClassIdentifier: Escoba.Presentation::Escoba.Presentation.UiTheme
+  _textLight: {r: 0.95686275, g: 0.91764706, b: 0.8235294, a: 1}
+  _textDark: {r: 0.105882354, g: 0.078431375, b: 0.1254902, a: 1}
+  _gold: {r: 0.9647059, g: 0.827451, b: 0.35686275, a: 1}
+  _goldDark: {r: 0.65882355, g: 0.40784314, b: 0.101960786, a: 1}
+  _felt: {r: 0.08627451, g: 0.25882354, b: 0.15686275, a: 1}
+  _overlay: {r: 0.03, g: 0.05, b: 0.04, a: 0.72}
+  _panel: {fileID: 21300000, guid: e8b05c1ed093ad144b972fc5baee0bd8, type: 3}
+  _panelSmall: {fileID: 21300000, guid: a087010f0e7e0eb46ab0725fdc9324e3, type: 3}
+  _tableSlot: {fileID: 21300000, guid: 0bd66c6076735db42826c95214c9c73e, type: 3}
+  _frame: {fileID: 21300000, guid: db572bf30a2d5c9479717117f48fc823, type: 3}
+  _divider: {fileID: 21300000, guid: 01c7fe65bef64974f8b7a01ebdafbc25, type: 3}
+  _cardShadow: {fileID: 21300000, guid: 5e73a3fa87be36e48826964eba1d5d1c, type: 3}
+  _button: {fileID: 21300000, guid: e22f2ec37c66aa54ca24622dd4f946e0, type: 3}
+  _buttonHover: {fileID: 21300000, guid: dbf1bf8d15a504242b70c011cc623c78, type: 3}
+  _buttonPressed: {fileID: 21300000, guid: e61b2f6e14d60bf4dabf208a7a20eb29, type: 3}
+  _buttonDisabled: {fileID: 21300000, guid: 3253616280cadbf489c8110ac9788f03, type: 3}
+  _buttonSelected: {fileID: 21300000, guid: 568daaf70e54aa844b9ef4e8592b1876, type: 3}
+  _buttonPrimary: {fileID: 21300000, guid: 7c37dc89004c6dd4385eda0d5264ac39, type: 3}
+  _buttonPrimaryHover: {fileID: 21300000, guid: baeca7d770ccd35498d41306364109c4, type: 3}
+  _buttonPrimaryPressed: {fileID: 21300000, guid: 68cd33bea8bfcde49b60b2ec53cb1ec5, type: 3}
+  _inputField: {fileID: 21300000, guid: d1673d650ec87a64cad225aa1aab769b, type: 3}
+  _sliderTrack: {fileID: 21300000, guid: f54d62220e42b934fa84de0b67481c24, type: 3}
+  _sliderFill: {fileID: 21300000, guid: 691f70702d2d8ba4e91c5e0f66ab09b3, type: 3}
+  _sliderHandle: {fileID: 21300000, guid: 0b809dd977f57f441bea73f0fbb92efc, type: 3}
+  _titleFont: {fileID: 11400000, guid: d16568024241e8040a013ff77709092f, type: 2}
+  _titleMaterial: {fileID: 2100000, guid: 5ac9f094164cba2459f39d42842cb961, type: 2}
+  _bodyFont: {fileID: 11400000, guid: 757b8bc9e0f756941a774d74ba3a3003, type: 2}
+  _buttonFont: {fileID: 11400000, guid: 43d21c93418f30049b9b64a09b23376b, type: 2}
+  _pixelScale: 3

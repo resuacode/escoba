@@ -206,10 +206,11 @@ Detalle de diseño e implementación: skill [`escoba-ai`](../.claude/skills/esco
 Lectura: los objetivos se cumplen con margen. El nivel Fácil resulta muy débil frente a los otros dos (adecuado para aprender); si los playtests muestran que es demasiado fácil, se puede añadir un nivel intermedio o subir su probabilidad de jugadas "sensatas". Pendiente medir en dispositivo móvil y WebGL (M5).
 
 ## 10. Arte
-- **2D, uGUI.** Mesa: tapete verde con textura sutil (o madera, seleccionable más adelante).
+- **2D, uGUI.** Mesa: tapete verde con grano y viñeta (pixel art 720×360, `Art/Table/table_background.png`; madera seleccionable más adelante).
 - **Cartas:** temporalmente **Kenney Playing Cards Pack (CC0)** mapeado a palos españoles (ver [CARD_ART_REPLACEMENT.md](CARD_ART_REPLACEMENT.md)); definitivo, baraja española propia del autor. Relación de aspecto objetivo ~ 2:3 (p. ej. 256×384 px).
   - Las cartas de Kenney son **pixel art**: la carta ocupa 42×60 px dentro de un lienzo de 64×64 (`Cards (large)`). Se importan con filtro *Point*, sin compresión, con el rect del sprite recortado a la carta, y se escalan por múltiplos enteros para que no se vean borrosas. El `CardSkin` guarda la relación de aspecto de cada baraja, de modo que el layout se adapta al cambiar a la baraja propia.
-- UI: estilo limpio, tipografía legible (sans serif redondeada), iconos simples. Paleta: verde tapete, crema, dorado (oros), rojo (copas), azul (espadas), verde oscuro (bastos).
+- UI (implementado): aire de partida de cartas tradicional sin recargar. Paneles con marco de madera, filete dorado y fondo de tapete oscuro; botones de papel con bisel; botón principal dorado; opción elegida con doble filete dorado; adorno dorado bajo los títulos. Todo pixel art 9‑slice a escala ×3 (como las cartas en mano), definido en `UiTheme`.
+- Tipografía: **Alegreya SC** para títulos (con sombra) y **Alegreya Sans** para textos y botones, con cifras de caja alta. Paleta ([escoba_palette.gpl](escoba_palette.gpl)): verde tapete, papel/crema, madera, dorado (oros), rojo (copas), azul (espadas), verde oscuro (bastos).
 - Marcadores de escoba: la carta con la que se hizo escoba se coloca girada 90° en la baza.
 
 ## 11. Audio
@@ -227,7 +228,8 @@ Lectura: los objetivos se cumplen con margen. El nivel Fácil resulta muy débil
 | Siete de oros | La carta late, destellos dorados, sonido y aviso corto "¡Siete de oros!" (implementado) | 0,8 s |
 | Resumen de ronda | Entrada con fundido y rebote; filas una a una con sonido si dan puntos; tocar "Siguiente" completa la animación (implementado) | 0,22 s/fila |
 | Fin de partida | Título con rebote; si gana un humano, destellos y 3 oleadas de confeti (implementado) | ~2 s |
-| Turno | Brillo en el avatar/nombre del jugador activo | continuo |
+| Pasar por una carta de la mano | Ratón: la carta sube 18 px, crece un 4 % y deja la sombra abajo; táctil: igual mientras se pulsa o arrastra (implementado) | 0,1 s |
+| Turno | El marco dorado de la ficha del jugador activo late suavemente; fijo en alto contraste (implementado) | continuo |
 | Puntuación | Contador animado en el marcador | 0,5 s |
 - Toda animación es saltable con un toque y escala con la velocidad elegida. La lógica no espera a las animaciones (cola de eventos).
 

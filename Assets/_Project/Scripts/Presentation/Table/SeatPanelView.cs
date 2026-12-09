@@ -16,6 +16,9 @@ namespace Escoba.Presentation
         [SerializeField] private TMP_Text _escobas;
         [SerializeField] private GameObject _dealerBadge;
         [SerializeField] private Image _turnHighlight;
+        [Tooltip("Pulso del marco de turno: velocidad (rad/s) y alfa mínimo.")]
+        [SerializeField] private float _pulseSpeed = 3.5f;
+        [SerializeField] private float _pulseMinAlpha = 0.55f;
 
         /// <summary>Destino de las cartas capturadas.</summary>
         public RectTransform PileAnchor => _pileBack != null ? _pileBack.rectTransform : (RectTransform)transform;
@@ -68,7 +71,33 @@ namespace Escoba.Presentation
             if (_turnHighlight != null)
             {
                 _turnHighlight.enabled = active;
+                SetHighlightAlpha(1f);
             }
+        }
+
+        private void Update()
+        {
+            // En alto contraste el marco queda fijo y opaco.
+            if (_turnHighlight == null || !_turnHighlight.enabled)
+            {
+                return;
+            }
+
+            if (AccessibilityOptions.HighContrast)
+            {
+                SetHighlightAlpha(1f);
+                return;
+            }
+
+            float wave = (Mathf.Sin(Time.unscaledTime * _pulseSpeed) + 1f) * 0.5f;
+            SetHighlightAlpha(Mathf.Lerp(_pulseMinAlpha, 1f, wave));
+        }
+
+        private void SetHighlightAlpha(float alpha)
+        {
+            Color color = _turnHighlight.color;
+            color.a = alpha;
+            _turnHighlight.color = color;
         }
     }
 }
