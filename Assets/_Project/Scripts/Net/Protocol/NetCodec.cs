@@ -83,6 +83,8 @@ namespace Escoba.Net
                 case LobbyHelloMessage hello:
                     w.WriteByte(TagLobbyHello);
                     w.WriteString(hello.Name);
+                    w.WriteInt(hello.Rating);
+                    w.WriteString(hello.PlayerId);
                     break;
                 case LobbyStateMessage state:
                     w.WriteByte(TagLobbyState);
@@ -91,6 +93,8 @@ namespace Escoba.Net
                     w.WriteByte(state.PresetIndex);
                     w.WriteSmall(state.YourSeat);
                     WriteNames(w, state.Names);
+                    WriteRatings(w, state.Ratings);
+                    WritePlayerIds(w, state.PlayerIds);
                     break;
                 case LobbyStartMessage start:
                     w.WriteByte(TagLobbyStart);
@@ -104,6 +108,8 @@ namespace Escoba.Net
                     }
 
                     WriteNames(w, start.Names);
+                    WriteRatings(w, start.Ratings);
+                    WritePlayerIds(w, start.PlayerIds);
                     break;
                 case LobbyRejectedMessage lobbyRejected:
                     w.WriteByte(TagLobbyRejected);
@@ -260,7 +266,7 @@ namespace Escoba.Net
                 }
 
                 case TagLobbyHello:
-                    message = new LobbyHelloMessage(ReadName(r));
+                    message = new LobbyHelloMessage(ReadName(r), r.ReadInt(), r.ReadString());
                     break;
                 case TagLobbyState:
                 {
@@ -269,12 +275,15 @@ namespace Escoba.Net
                     int preset = r.ReadByte();
                     int yourSeat = r.ReadSmall();
                     string[] names = ReadNames(r, capacity);
-                    if (yourSeat < 0 || yourSeat >= capacity || names.Length > capacity)
+                    int[] ratings = ReadRatings(r, capacity);
+                    string[] ids = ReadPlayerIds(r, capacity);
+                    if (yourSeat < 0 || yourSeat >= capacity || names.Length > capacity || ratings.Length != names.Length
+                        || ids.Length != names.Length)
                     {
                         throw new NetProtocolException("Estado de sala inconsistente.");
                     }
 
-                    message = new LobbyStateMessage(capacity, teams, preset, yourSeat, names);
+                    message = new LobbyStateMessage(capacity, teams, preset, yourSeat, names, ratings, ids);
                     break;
                 }
 
@@ -291,13 +300,15 @@ namespace Escoba.Net
                     }
 
                     string[] names = ReadNames(r, capacity);
-                    if (yourSeat < 0 || yourSeat >= capacity || names.Length != capacity || !isHuman[yourSeat]
-                        || (teams && capacity != 4))
+                    int[] ratings = ReadRatings(r, capacity);
+                    string[] ids = ReadPlayerIds(r, capacity);
+                    if (yourSeat < 0 || yourSeat >= capacity || names.Length != capacity || ratings.Length != capacity
+                        || ids.Length != capacity || !isHuman[yourSeat] || (teams && capacity != 4))
                     {
                         throw new NetProtocolException("Inicio de partida inconsistente.");
                     }
 
-                    message = new LobbyStartMessage(capacity, teams, preset, yourSeat, isHuman, names);
+                    message = new LobbyStartMessage(capacity, teams, preset, yourSeat, isHuman, names, ratings, ids);
                     break;
                 }
 
@@ -334,6 +345,60 @@ namespace Escoba.Net
             {
                 w.WriteString(name);
             }
+        }
+
+        private static void WriteRatings(ByteWriter w, IReadOnlyList<int> ratings)
+        {
+            w.WriteByte(ratings.Count);
+            foreach (int rating in ratings)
+            {
+                w.WriteInt(rating);
+            }
+        }
+
+        private static void WritePlayerIds(ByteWriter w, IReadOnlyList<string> ids)
+        {
+            w.WriteByte(ids.Count);
+            foreach (string id in ids)
+            {
+                w.WriteString(id);
+            }
+        }
+
+        /// <summary>Identificadores recibidos por red: solo se aceptan los válidos (el resto, vacío).</summary>
+        private static string[] ReadPlayerIds(ByteReader r, int max)
+        {
+            int count = r.ReadByte();
+            if (count > max)
+            {
+                throw new NetProtocolException("Demasiados identificadores.");
+            }
+
+            var ids = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                ids[i] = PlayerIds.Sanitize(r.ReadString());
+            }
+
+            return ids;
+        }
+
+        /// <summary>ELO recibido por red: siempre dentro de un rango razonable.</summary>
+        private static int[] ReadRatings(ByteReader r, int max)
+        {
+            int count = r.ReadByte();
+            if (count > max)
+            {
+                throw new NetProtocolException("Demasiados niveles.");
+            }
+
+            var ratings = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                ratings[i] = EloCalculator.Clamp(r.ReadInt());
+            }
+
+            return ratings;
         }
 
         /// <summary>Nombre recibido por red: se sanea siempre (un cliente no es de fiar). Vacío = sin nombre.</summary>

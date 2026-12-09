@@ -24,6 +24,9 @@ namespace Escoba.App
         /// <summary>Ajustes elegidos por el jugador (idioma, volúmenes, velocidad).</summary>
         public static UserSettings User { get; private set; }
 
+        /// <summary>ELO del jugador y su identificador anónimo (guardados en el dispositivo).</summary>
+        public static RatingProfile Rating { get; private set; }
+
         /// <summary>Audio (efectos y música).</summary>
         public static AudioService Audio { get; private set; }
 
@@ -55,6 +58,8 @@ namespace Escoba.App
             Settings = settings != null ? settings : throw new ArgumentNullException(nameof(settings));
             Store = new PlayerPrefsSettingsStore();
             User = new UserSettings(Store, largeUiDefault: Application.isMobilePlatform);
+            Rating = new RatingProfile(Store);
+            Rating.ApplyPending(); // Una partida puntuable que no terminó (app cerrada o caída) cuenta como abandono.
             Localization.Initialize(LocalizationService.FromTextAssets(settings.Languages, User.Language));
 
             Audio = AudioService.Create(settings.Audio);
@@ -88,6 +93,7 @@ namespace Escoba.App
             Settings = null;
             Store = null;
             User = null;
+            Rating = null;
             Audio = null;
             PendingMatch = null;
             OnlineSession = null;

@@ -12,11 +12,16 @@ namespace Escoba.Net
     {
         private readonly INetworkTransport _transport;
         private readonly string _name;
+        private readonly int _rating;
+        private readonly string _playerId;
 
-        public LobbyClient(INetworkTransport transport, int hostPeerId, string name)
+        public LobbyClient(INetworkTransport transport, int hostPeerId, string name, int rating = EloCalculator.InitialRating,
+            string playerId = "")
         {
+            _playerId = playerId ?? string.Empty;
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             HostPeerId = hostPeerId;
+            _rating = rating;
             _name = PlayerNameRules.Sanitize(name) ?? string.Empty;
             _transport.MessageReceived += OnMessageReceived;
             _transport.PeerDisconnected += OnPeerDisconnected;
@@ -28,6 +33,12 @@ namespace Escoba.Net
 
         /// <summary>Jugadores presentes, en orden de asiento (vacía hasta recibir el primer estado).</summary>
         public IReadOnlyList<string> Names { get; private set; } = Array.Empty<string>();
+
+        /// <summary>ELO declarado de los jugadores presentes, en el mismo orden que <see cref="Names"/>.</summary>
+        public IReadOnlyList<int> Ratings { get; private set; } = Array.Empty<int>();
+
+        /// <summary>Identificador anónimo de los jugadores presentes (vacío si no lo enviaron), en el orden de <see cref="Names"/>.</summary>
+        public IReadOnlyList<string> PlayerIds { get; private set; } = Array.Empty<string>();
 
         /// <summary>Asientos de la sala (0 hasta recibir el primer estado).</summary>
         public int Capacity { get; private set; }
@@ -56,7 +67,7 @@ namespace Escoba.Net
         /// <summary>Pide plaza en la sala.</summary>
         public void Join()
         {
-            _transport.Send(HostPeerId, NetCodec.Serialize(new LobbyHelloMessage(_name)));
+            _transport.Send(HostPeerId, NetCodec.Serialize(new LobbyHelloMessage(_name, _rating, _playerId)));
         }
 
         /// <summary>Deja de escuchar al transporte.</summary>
@@ -92,6 +103,8 @@ namespace Escoba.Net
                     PresetIndex = state.PresetIndex;
                     Seat = state.YourSeat;
                     Names = state.Names;
+                    Ratings = state.Ratings;
+                    PlayerIds = state.PlayerIds;
                     Updated?.Invoke();
                     break;
                 case LobbyRejectedMessage rejected:
@@ -99,7 +112,7 @@ namespace Escoba.Net
                     break;
                 case LobbyStartMessage start:
                     Started?.Invoke(new LobbyStartInfo(start.Capacity, start.Teams, start.PresetIndex, start.YourSeat,
-                        start.IsHuman, start.Names, new Dictionary<int, int>()));
+                        start.IsHuman, start.Names, new Dictionary<int, int>(), start.Ratings, start.PlayerIds));
                     break;
             }
         }

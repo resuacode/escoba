@@ -60,6 +60,7 @@ namespace Escoba.App
         private bool _localWantsRematch;
         private bool _rematchBlocked;
         private readonly HashSet<int> _vacatedSeats = new HashSet<int>();
+        private MatchRating _rating;
         private Coroutine _countdown;
         private MatchAuditLog _audit;
         private AuditResult? _auditResult;
@@ -143,6 +144,12 @@ namespace Escoba.App
                 : _sideNames;
             _hotSeat = !_autoPlayAllSeats && _config.IsHotSeat;
             _localSeat = Mathf.Max(0, _config.Seats.ToList().IndexOf(SeatType.Human));
+            if (_config.IsOnline && AppContext.Rating != null)
+            {
+                // Se anota ya lo que costaría abandonar: si la app se cierra a mitad, se aplica al volver a abrirla.
+                _rating = new MatchRating(AppContext.Rating, _config.Seats, _config.Ratings, _config.Teams, _localSeat);
+                _rating.Begin();
+            }
 
             if (_host != null)
             {
@@ -269,6 +276,7 @@ namespace Escoba.App
             }
 
             Interruption = interruption;
+            RatingChange? ratingChange = SettleRatingOnInterruption(interruption);
             StopAllCoroutines();
             _countdown = null;
             Time.timeScale = 1f; // Por si la pausa estaba abierta.
@@ -299,6 +307,62 @@ namespace Escoba.App
             }
 
             _gameOver.ShowInterrupted(title, Localization.Get("online.left.detail"), GoToMenu);
+            ShowRatingNote(ratingChange);
+        }
+
+        /// <summary>
+        /// Resuelve el ELO cuando la partida se interrumpe: si te echan, pagas el abandono; si se pierde la conexión,
+        /// no cambia nada (no se sabe quién tuvo la culpa); si se va otro (o el host), cuenta como una victoria
+        /// sobre quien se fue con las puntuaciones del momento.
+        /// </summary>
+        private RatingChange? SettleRatingOnInterruption(MatchInterruption interruption)
+        {
+            if (_rating == null)
+            {
+                return null;
+            }
+
+            if (interruption.Reason == InterruptionReason.ConnectionLost)
+            {
+                _rating.Cancel();
+                return null;
+            }
+
+            if (interruption.Reason == InterruptionReason.PlayerAbandoned && interruption.Seat == _localSeat)
+            {
+                return _rating.Abandon();
+            }
+
+            var gone = new List<int>(_vacatedSeats);
+            int leaver = interruption.Reason == InterruptionReason.HostLeft ? 0 : interruption.Seat;
+            if (leaver >= 0 && !gone.Contains(leaver))
+            {
+                gone.Add(leaver);
+            }
+
+            return _rating.Finish(CurrentScores(), gone);
+        }
+
+        private int[] CurrentScores()
+        {
+            if (_engine != null)
+            {
+                return Scores();
+            }
+
+            return _clientView != null ? Scores(_clientView) : new int[_config.Teams ? 2 : _config.PlayerCount];
+        }
+
+        private void ShowRatingNote(RatingChange? change)
+        {
+            if (!change.HasValue)
+            {
+                return;
+            }
+
+            RatingChange value = change.Value;
+            string delta = value.Delta >= 0 ? "+" + value.Delta : value.Delta.ToString();
+            _gameOver.AppendNote(Localization.Get("rating.result", value.Before, value.After, delta));
         }
 
         private IPlayerController CreateController(int seat)
@@ -351,6 +415,8 @@ namespace Escoba.App
                 _host.Detach();
                 _config.Online.Transport.ConnectionLost -= OnHostConnectionLost;
             }
+
+            _rating?.Abandon(); // Salir de la partida online sin acabarla (menú, cierre) cuenta como abandono.
 
             if (_client != null)
             {
@@ -643,7 +709,13 @@ namespace Escoba.App
         private void BeginOnlineRematch()
         {
             _keepOnlineSession = true;
-            AppContext.PendingMatch = _config.WithSeed(null);
+            MatchConfig next = _config.WithSeed(null);
+            if (_rating?.UpdatedRatings != null)
+            {
+                next = next.WithRatings(_rating.UpdatedRatings); // La revancha parte de los niveles ya actualizados.
+            }
+
+            AppContext.PendingMatch = next;
             SceneManager.LoadScene(SceneNames.Game);
         }
 
@@ -739,6 +811,7 @@ namespace Escoba.App
                 _gameOver.SetRematchState(Localization.Get("gameover.rematch_unavailable"), false);
             }
 
+            ShowRatingNote(_rating?.Finish(Scores(view), _vacatedSeats));
 
             ShowAuditNote(); // Si el host ya reveló la partida mientras se animaba el final.
         }

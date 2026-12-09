@@ -17,7 +17,8 @@ namespace Escoba.Net
         private readonly List<Member> _members = new List<Member>();
         private bool _started;
 
-        public LobbyHost(INetworkTransport transport, int capacity, bool teams, int presetIndex, string hostName)
+        public LobbyHost(INetworkTransport transport, int capacity, bool teams, int presetIndex, string hostName,
+            int hostRating = EloCalculator.InitialRating, string hostPlayerId = "")
         {
             if (capacity < 2 || capacity > 4)
             {
@@ -33,7 +34,8 @@ namespace Escoba.Net
             Capacity = capacity;
             Teams = teams;
             PresetIndex = presetIndex;
-            _members.Add(new Member(transport.LocalPeerId, PlayerNameRules.Sanitize(hostName) ?? string.Empty));
+            _members.Add(new Member(transport.LocalPeerId, PlayerNameRules.Sanitize(hostName) ?? string.Empty,
+                EloCalculator.Clamp(hostRating), Escoba.Core.PlayerIds.Sanitize(hostPlayerId)));
             _transport.MessageReceived += OnMessageReceived;
             _transport.PeerDisconnected += OnPeerDisconnected;
         }
@@ -49,6 +51,12 @@ namespace Escoba.Net
 
         /// <summary>Jugadores humanos presentes (incluido el host), en orden de asiento.</summary>
         public IReadOnlyList<string> Names => _members.Select(m => m.Name).ToArray();
+
+        /// <summary>ELO declarado de los humanos presentes, en el mismo orden que <see cref="Names"/>.</summary>
+        public IReadOnlyList<int> Ratings => _members.Select(m => m.Rating).ToArray();
+
+        /// <summary>Identificador anónimo de los humanos presentes (vacío si no lo enviaron), en el orden de <see cref="Names"/>.</summary>
+        public IReadOnlyList<string> PlayerIds => _members.Select(m => m.PlayerId).ToArray();
 
         /// <summary>Número de humanos presentes.</summary>
         public int HumanCount => _members.Count;
@@ -82,6 +90,8 @@ namespace Escoba.Net
             _started = true;
             var isHuman = new bool[Capacity];
             var names = new string[Capacity];
+            var ratings = new int[Capacity];
+            var playerIds = new string[Capacity];
             var remoteSeats = new Dictionary<int, int>();
             for (int seat = 0; seat < Capacity; seat++)
             {
@@ -89,6 +99,8 @@ namespace Escoba.Net
                 {
                     isHuman[seat] = true;
                     names[seat] = _members[seat].Name;
+                    ratings[seat] = _members[seat].Rating;
+                    playerIds[seat] = _members[seat].PlayerId;
                     if (seat > 0)
                     {
                         remoteSeats[_members[seat].PeerId] = seat;
@@ -97,15 +109,18 @@ namespace Escoba.Net
                 else
                 {
                     names[seat] = string.Empty;
+                    ratings[seat] = EloCalculator.InitialRating;
+                    playerIds[seat] = string.Empty;
                 }
             }
 
             for (int seat = 1; seat < _members.Count; seat++)
             {
-                Send(_members[seat].PeerId, new LobbyStartMessage(Capacity, Teams, PresetIndex, seat, isHuman, names));
+                Send(_members[seat].PeerId,
+                    new LobbyStartMessage(Capacity, Teams, PresetIndex, seat, isHuman, names, ratings, playerIds));
             }
 
-            return new LobbyStartInfo(Capacity, Teams, PresetIndex, 0, isHuman, names, remoteSeats);
+            return new LobbyStartInfo(Capacity, Teams, PresetIndex, 0, isHuman, names, remoteSeats, ratings, playerIds);
         }
 
         /// <summary>Deja de escuchar al transporte (al salir de la sala o al pasar a la partida).</summary>
@@ -141,7 +156,7 @@ namespace Escoba.Net
             int index = _members.FindIndex(m => m.PeerId == fromPeer);
             if (index >= 0)
             {
-                _members[index] = new Member(fromPeer, hello.Name); // Repite el saludo: se actualiza el nombre.
+                _members[index] = new Member(fromPeer, hello.Name, hello.Rating, hello.PlayerId); // Repite el saludo: se actualiza.
             }
             else if (_members.Count >= Capacity)
             {
@@ -150,7 +165,7 @@ namespace Escoba.Net
             }
             else
             {
-                _members.Add(new Member(fromPeer, hello.Name));
+                _members.Add(new Member(fromPeer, hello.Name, hello.Rating, hello.PlayerId));
             }
 
             Changed();
@@ -179,18 +194,24 @@ namespace Escoba.Net
 
         private void SendState(Member member, int seat)
         {
-            Send(member.PeerId, new LobbyStateMessage(Capacity, Teams, PresetIndex, seat, Names));
+            Send(member.PeerId, new LobbyStateMessage(Capacity, Teams, PresetIndex, seat, Names, Ratings, PlayerIds));
         }
 
         private void Send(int peerId, NetMessage message) => _transport.Send(peerId, NetCodec.Serialize(message));
 
         private readonly struct Member
         {
-            public Member(int peerId, string name)
+            public Member(int peerId, string name, int rating, string playerId)
             {
                 PeerId = peerId;
                 Name = name ?? string.Empty;
+                Rating = rating;
+                PlayerId = playerId ?? string.Empty;
             }
+
+            public string PlayerId { get; }
+
+            public int Rating { get; }
 
             public int PeerId { get; }
 

@@ -538,7 +538,7 @@ namespace Escoba.App
                     AppContext.OnlineSession = session;
                     _code = code;
                     _quickRoom = quick;
-                    _host = new LobbyHost(session.Transport, capacity, teams, presetIndex, name);
+                    _host = new LobbyHost(session.Transport, capacity, teams, presetIndex, name, AppContext.Rating.Rating, AppContext.Rating.PlayerId);
                     _host.MembersChanged += RefreshRoom;
                     ShowRoom();
                     return;
@@ -632,7 +632,7 @@ namespace Escoba.App
                 _session = session;
                 AppContext.OnlineSession = session;
                 _code = code;
-                _client = new LobbyClient(session.Transport, session.Transport.HostPeerId, name);
+                _client = new LobbyClient(session.Transport, session.Transport.HostPeerId, name, AppContext.Rating.Rating, AppContext.Rating.PlayerId);
                 _client.Updated += OnClientUpdated;
                 _client.Rejected += OnClientRejected;
                 _client.Started += OnClientStarted;
@@ -731,7 +731,9 @@ namespace Escoba.App
                         tag += " " + Localization.Get("online.you_tag");
                     }
 
-                    _seatTexts[seat].text = name + tag;
+                    IReadOnlyList<int> ratings = isHost ? _host.Ratings : _client?.Ratings;
+                    string level = ratings != null && seat < ratings.Count ? $" <size=70%>({ratings[seat]})</size>" : string.Empty;
+                    _seatTexts[seat].text = name + level + tag;
                 }
                 else
                 {
@@ -835,7 +837,7 @@ namespace Escoba.App
             RulesPreset preset = settings.Presets[Mathf.Clamp(info.PresetIndex, 0, settings.Presets.Count - 1)];
             OnlineLink link = OnlineLink.ForHost(_session.Transport, info.RemoteSeats);
             AppContext.PendingMatch = MatchConfig.OnlineHost(preset, BotDifficulty.Medium, info.Capacity, info.Teams,
-                info.LocalSeat, link, null, info.Names);
+                info.LocalSeat, link, null, info.Names, info.Ratings, info.PlayerIds);
             _session.CloseToNewPlayers(); // Ya no aparece en el listado ni admite a nadie más.
             _session = null; // Desde ahora la conexión es de la partida (AppContext.OnlineSession).
             SceneManager.LoadScene(SceneNames.Game);
@@ -844,7 +846,7 @@ namespace Escoba.App
         private void OnClientStarted(LobbyStartInfo info)
         {
             OnlineLink link = OnlineLink.ForClient(_session.Transport, _client.HostPeerId);
-            AppContext.PendingMatch = MatchConfig.OnlineClient(info.Capacity, info.Teams, info.LocalSeat, link, info.IsHuman, info.Names);
+            AppContext.PendingMatch = MatchConfig.OnlineClient(info.Capacity, info.Teams, info.LocalSeat, link, info.IsHuman, info.Names, info.Ratings, info.PlayerIds);
             _client.Updated -= OnClientUpdated;
             _client.Rejected -= OnClientRejected;
             _client.Started -= OnClientStarted;

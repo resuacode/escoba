@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using Escoba.Core;
 
 namespace Escoba.Net
 {
@@ -9,8 +11,11 @@ namespace Escoba.Net
     public sealed class LobbyStartInfo
     {
         public LobbyStartInfo(int capacity, bool teams, int presetIndex, int localSeat,
-            IReadOnlyList<bool> isHuman, IReadOnlyList<string> names, IReadOnlyDictionary<int, int> remoteSeats)
+            IReadOnlyList<bool> isHuman, IReadOnlyList<string> names, IReadOnlyDictionary<int, int> remoteSeats,
+            IReadOnlyList<int> ratings = null, IReadOnlyList<string> playerIds = null)
         {
+            PlayerIds = playerIds ?? Enumerable.Repeat(string.Empty, capacity).ToArray();
+            Ratings = ratings ?? Enumerable.Repeat(EloCalculator.InitialRating, capacity).ToArray();
             Capacity = capacity;
             Teams = teams;
             PresetIndex = presetIndex;
@@ -37,6 +42,12 @@ namespace Escoba.Net
 
         /// <summary>Por asiento: nombre elegido por el jugador, o null si no eligió ninguno.</summary>
         public IReadOnlyList<string> Names { get; }
+
+        /// <summary>Por asiento: ELO declarado por el jugador (el inicial en los bots).</summary>
+        public IReadOnlyList<int> Ratings { get; }
+
+        /// <summary>Por asiento: identificador anónimo del jugador (vacío en bots o si no lo envió).</summary>
+        public IReadOnlyList<string> PlayerIds { get; }
 
         /// <summary>Solo en el host: asiento (valor) de cada par remoto (clave). En un cliente, vacío.</summary>
         public IReadOnlyDictionary<int, int> RemoteSeats { get; }

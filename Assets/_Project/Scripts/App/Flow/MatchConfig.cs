@@ -14,8 +14,14 @@ namespace Escoba.App
     {
         public MatchConfig(RulesPreset preset, BotDifficulty difficulty, IReadOnlyList<SeatType> seats, bool teams = false,
             ulong? seed = null, IReadOnlyList<string> playerNames = null, bool isTutorial = false,
-            OnlineLink online = null)
+            OnlineLink online = null, IReadOnlyList<int> ratings = null, IReadOnlyList<string> playerIds = null)
         {
+            PlayerIds = Enumerable.Range(0, seats?.Count ?? 0)
+                .Select(i => playerIds != null && i < playerIds.Count ? Escoba.Core.PlayerIds.Sanitize(playerIds[i]) : string.Empty)
+                .ToArray();
+            Ratings = Enumerable.Range(0, seats?.Count ?? 0)
+                .Select(i => ratings != null && i < ratings.Count ? EloCalculator.Clamp(ratings[i]) : EloCalculator.InitialRating)
+                .ToArray();
             if (seats == null || seats.Count < 2 || seats.Count > 4)
             {
                 throw new ArgumentException("Debe haber entre 2 y 4 asientos.", nameof(seats));
@@ -49,6 +55,12 @@ namespace Escoba.App
 
         /// <summary>Nombre elegido para cada asiento (ya saneado; null = nombre por defecto).</summary>
         public IReadOnlyList<string> PlayerNames { get; }
+
+        /// <summary>ELO declarado de cada asiento (el inicial si no se conoce; solo cuenta en partidas online).</summary>
+        public IReadOnlyList<int> Ratings { get; }
+
+        /// <summary>Identificador anónimo de cada asiento (vacío en bots o si el jugador no lo envió).</summary>
+        public IReadOnlyList<string> PlayerIds { get; }
 
         /// <summary>Partida por parejas (asientos 0-2 contra 1-3).</summary>
         public bool Teams { get; }
@@ -99,7 +111,8 @@ namespace Escoba.App
         /// <paramref name="playerNames"/> (por asiento; vacío = sin nombre elegido).
         /// </summary>
         public static MatchConfig OnlineHost(RulesPreset preset, BotDifficulty difficulty, int playerCount, bool teams,
-            int localSeat, OnlineLink link, ulong? seed = null, IReadOnlyList<string> playerNames = null)
+            int localSeat, OnlineLink link, ulong? seed = null, IReadOnlyList<string> playerNames = null,
+            IReadOnlyList<int> ratings = null, IReadOnlyList<string> playerIds = null)
         {
             var seats = new SeatType[playerCount];
             for (int i = 0; i < playerCount; i++)
@@ -113,7 +126,7 @@ namespace Escoba.App
             }
 
             seats[localSeat] = SeatType.Human;
-            return new MatchConfig(preset, difficulty, seats, teams, seed, playerNames, false, link);
+            return new MatchConfig(preset, difficulty, seats, teams, seed, playerNames, false, link, ratings, playerIds);
         }
 
         /// <summary>
@@ -122,7 +135,8 @@ namespace Escoba.App
         /// <paramref name="isHuman"/>, los asientos que no son humanos se muestran como IA (solo para los nombres).
         /// </summary>
         public static MatchConfig OnlineClient(int playerCount, bool teams, int localSeat, OnlineLink link,
-            IReadOnlyList<bool> isHuman = null, IReadOnlyList<string> playerNames = null)
+            IReadOnlyList<bool> isHuman = null, IReadOnlyList<string> playerNames = null, IReadOnlyList<int> ratings = null,
+            IReadOnlyList<string> playerIds = null)
         {
             var seats = new SeatType[playerCount];
             for (int i = 0; i < playerCount; i++)
@@ -131,10 +145,14 @@ namespace Escoba.App
             }
 
             seats[localSeat] = SeatType.Human;
-            return new MatchConfig(null, BotDifficulty.Easy, seats, teams, null, playerNames, false, link);
+            return new MatchConfig(null, BotDifficulty.Easy, seats, teams, null, playerNames, false, link, ratings, playerIds);
         }
 
+        /// <summary>Misma configuración con otros niveles de ELO (la revancha parte de los niveles ya actualizados).</summary>
+        public MatchConfig WithRatings(IReadOnlyList<int> ratings) =>
+            new MatchConfig(Preset, Difficulty, Seats, Teams, Seed, PlayerNames, IsTutorial, Online, ratings, PlayerIds);
+
         /// <summary>Misma configuración con otra semilla (null = aleatoria), para la revancha.</summary>
-        public MatchConfig WithSeed(ulong? seed) => new MatchConfig(Preset, Difficulty, Seats, Teams, seed, PlayerNames, IsTutorial, Online);
+        public MatchConfig WithSeed(ulong? seed) => new MatchConfig(Preset, Difficulty, Seats, Teams, seed, PlayerNames, IsTutorial, Online, Ratings, PlayerIds);
     }
 }
