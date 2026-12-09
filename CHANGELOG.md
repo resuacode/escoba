@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
 
 ## [Unreleased]
 
+## [0.8.0-beta.1] - 2026-12-09
+
 ### Added
 - **Base de la interfaz vertical (M7, fase 1)**: `ScreenOrientationWatcher` decide horizontal/vertical por ancho y alto con histéresis del 5 % (`UiOrientationRules`; no usa `Screen.orientation`), aplica las colocaciones de cada `OrientationLayout` (anclas, posición, tamaño, visibilidad y tamaño de letra) y avisa con `Changed`. `SafeCanvasScaler` usa el diseño de referencia 1080×1920 en vertical. `SceneBuilder.Portrait(...)` declara la colocación vertical de un elemento. De momento ninguna escena activa el diseño vertical, así que todo se sigue viendo como hasta ahora.
 - **Mesa vertical para 2 jugadores (M7, fase 2)**: con el móvil en vertical, rival y su ficha arriba, mesa de 4 cartas por fila en el centro, mano propia más grande (240) abajo con el mazo a su izquierda y la suma a su derecha, y tu ficha y los botones Deshacer/Jugar abajo, a la altura del pulgar. Tamaños por orientación en `TableLayoutProfile`; `TablePresenter.Relayout()` recoloca las cartas al girar. Aún desactivada en la escena hasta completar las superposiciones (fase 4).

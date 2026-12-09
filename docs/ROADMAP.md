@@ -1,6 +1,6 @@
 # Roadmap
 
-Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0.7.0-beta.3)** · Última actualización: 2026-12-09
+Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso; M7 en pruebas en dispositivos (0.8.0-beta.1)** · Última actualización: 2026-12-09
 
 ## M0 — Setup del proyecto
 - [x] CLAUDE.md, skills de proyecto y `.mcp.json`
@@ -117,6 +117,7 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0
 - [x] Menús online y textos es/gl/en (gallego revisado con el DRAG: anfitrión, agardar, sala) (2026-12-02)
 
 ## M7 — Interfaz vertical (móvil en portrait)
+Versión de pruebas: **0.8.0-beta.1** (2026-12-09), con el nuevo aspecto visual y la interfaz vertical.
 Diseño y decisiones en [PORTRAIT_UI.md](PORTRAIT_UI.md): giro libre en cualquier momento (también en mitad de la partida), mesa vertical para 2, 3 y 4 jugadores, Android y web.
 - [x] **Fase 1 · Base**: `ScreenOrientationWatcher` + `UiOrientationRules` (histéresis), `SafeCanvasScaler` con referencia 1080×1920, `OrientationLayout` y ayudante `Portrait(...)` en `SceneBuilder`, giro a vertical en Android y plantilla WebGL a ventana completa; tests EditMode. Hecho 2026-12-09; el diseño vertical se activa escena a escena (`_portraitSupported` del vigía) a partir de la fase 2
 - [x] **Fase 2 · Mesa 2 jugadores**: `TableLayoutProfile` por orientación (cartas de 220 px, 4 por fila en la mesa), marcador, fichas, mazo, indicaciones y botones recolocados; partida bot-vs-bot en vertical. Hecho 2026-12-09 (cartas propias de 240 px; el marcador compacto pasa a la fase 3)
