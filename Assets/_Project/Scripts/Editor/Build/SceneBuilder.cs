@@ -471,22 +471,31 @@ namespace Escoba.Editor.Build
 
             Image content = CreateImage(root, "Content", Color.white, PanelSprite);
             Place(content.rectTransform, Center, new Vector2(-735f, 75f), new Vector2(440f, 560f));
+            // En vertical, franja arriba a lo ancho (encima del rival, que en el tutorial es uno solo):
+            // texto a la izquierda y botones a la derecha. Deja ver mesa, mano y botones de jugada.
+            var top = new Vector2(0.5f, 1f);
+            Portrait(content.rectTransform, top, new Vector2(0f, -185f), new Vector2(1080f, 360f));
 
             TextMeshProUGUI progress = CreateText(content.transform, "Progress", "tutorial.progress", 26f, TextAlignmentOptions.Center, Gold);
             Place(progress.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(340f, 40f));
+            Portrait(progress.rectTransform, top, new Vector2(-160f, -48f), new Vector2(660f, 40f));
             TextMeshProUGUI body = CreateText(content.transform, "Body", "tutorial.intro", 30f, TextAlignmentOptions.TopLeft, TextLight);
             Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -205f), new Vector2(340f, 250f));
+            Portrait(body.rectTransform, top, new Vector2(-160f, -190f), new Vector2(680f, 230f));
             AutoSize(body, 20f, 30f);
 
             Button next = CreateButton(content.transform, "NextButton", "tutorial.next", new Vector2(340f, 76f), 32f);
             Place((RectTransform)next.transform, new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(340f, 76f));
+            Portrait((RectTransform)next.transform, top, new Vector2(355f, -120f), new Vector2(270f, 76f));
             MakePrimary(next);
             Button exit = CreateButton(content.transform, "ExitButton", "tutorial.exit", new Vector2(340f, 64f), 26f);
             Place((RectTransform)exit.transform, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(340f, 64f));
+            Portrait((RectTransform)exit.transform, top, new Vector2(355f, -225f), new Vector2(270f, 64f));
 
             // Aviso al tocar una carta no permitida (sobre el texto del paso).
             Image notice = CreateImage(content.transform, "Notice", Color.white, Theme.ButtonPrimary);
             Place(notice.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 232f), new Vector2(380f, 60f));
+            Portrait(notice.rectTransform, new Vector2(0.5f, 0f), new Vector2(-160f, 50f), new Vector2(680f, 60f));
             TextMeshProUGUI noticeText = CreateText(notice.transform, "Text", "tutorial.blocked", 24f, TextAlignmentOptions.Center, TextDark);
             Stretch(noticeText.rectTransform, 8f);
             AutoSize(noticeText, 16f, 24f);
@@ -550,14 +559,20 @@ namespace Escoba.Editor.Build
             Stretch(overlay.rectTransform);
             Image panel = CreateImage(overlay.transform, "Panel", Color.white, PanelSprite);
             Place(panel.rectTransform, Center, Vector2.zero, new Vector2(1440f, 860f));
+            // En vertical: panel más estrecho y alto, conceptos a la izquierda y columnas estrechas
+            // (RoundSummaryPanel las centra con la separación vertical).
+            var top = new Vector2(0.5f, 1f);
+            Portrait(panel.rectTransform, Center, Vector2.zero, new Vector2(1000f, 900f));
 
             TextMeshProUGUI title = CreateText(panel.transform, "Title", null, 60f, TextAlignmentOptions.Center, Gold);
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(1200f, 80f));
+            Portrait(title.rectTransform, top, new Vector2(0f, -66f), new Vector2(880f, 80f), 54f);
             TitleStyle(title);
             AddDivider(title);
 
             TextMeshProUGUI labels = CreateText(panel.transform, "Labels", null, 36f, TextAlignmentOptions.TopLeft, TextLight);
             Place(labels.rectTransform, new Vector2(0.5f, 1f), new Vector2(-400f, -470f), new Vector2(540f, 580f));
+            Portrait(labels.rectTransform, top, new Vector2(-310f, -510f), new Vector2(320f, 600f), 30f);
             labels.lineSpacing = 10f;
 
             var headers = new Object[4];
@@ -569,8 +584,10 @@ namespace Escoba.Editor.Build
                 header.enableAutoSizing = true;
                 header.fontSizeMin = 18f;
                 header.fontSizeMax = 30f;
+                Portrait(header.rectTransform, top, new Vector2(200f, -160f), new Vector2(118f, 90f));
                 TextMeshProUGUI column = CreateText(panel.transform, $"Column{i}", null, 36f, TextAlignmentOptions.Top, TextLight);
                 Place(column.rectTransform, new Vector2(0.5f, 1f), new Vector2(285f, -470f), new Vector2(185f, 580f));
+                Portrait(column.rectTransform, top, new Vector2(200f, -510f), new Vector2(118f, 600f), 30f);
                 column.lineSpacing = 10f;
                 headers[i] = header;
                 columns[i] = column;
@@ -589,6 +606,7 @@ namespace Escoba.Editor.Build
             SetField(summary, "_headers", headers);
             SetField(summary, "_columns", columns);
             SetField(summary, "_nextButton", next);
+            SetField(summary, "_orientation", parent.GetComponentInParent<ScreenOrientationWatcher>());
             overlay.gameObject.SetActive(false);
             return summary;
         }
@@ -632,9 +650,11 @@ namespace Escoba.Editor.Build
             Stretch(overlay.rectTransform);
             Image card = CreateImage(overlay.transform, "Panel", Color.white, PanelSprite);
             Place(card.rectTransform, Center, new Vector2(0f, 30f), new Vector2(1700f, 660f));
+            Portrait(card.rectTransform, Center, new Vector2(0f, 30f), new Vector2(1000f, 900f));
 
             TextMeshProUGUI title = CreateText(overlay.transform, "Title", null, 72f, TextAlignmentOptions.Center, Gold);
             Place(title.rectTransform, Center, new Vector2(0f, 210f), new Vector2(1560f, 120f));
+            Portrait(title.rectTransform, Center, new Vector2(0f, 300f), new Vector2(900f, 180f));
             TitleStyle(title);
             title.enableAutoSizing = true;
             title.fontSizeMin = 36f;
@@ -642,12 +662,15 @@ namespace Escoba.Editor.Build
 
             TextMeshProUGUI lastPlay = CreateText(overlay.transform, "LastPlay", null, 40f, TextAlignmentOptions.Center, TextLight);
             Place(lastPlay.rectTransform, Center, new Vector2(0f, 60f), new Vector2(1500f, 120f));
+            Portrait(lastPlay.rectTransform, Center, new Vector2(0f, 90f), new Vector2(900f, 200f));
 
             TextMeshProUGUI hint = CreateText(overlay.transform, "Hint", "pass.hint", 30f, TextAlignmentOptions.Center, TextLight);
             Place(hint.rectTransform, Center, new Vector2(0f, -40f), new Vector2(1200f, 50f));
+            Portrait(hint.rectTransform, Center, new Vector2(0f, -70f), new Vector2(900f, 90f));
 
             Button confirm = CreateButton(overlay.transform, "ConfirmButton", "pass.confirm", new Vector2(760f, 110f), 40f);
             Place((RectTransform)confirm.transform, Center, new Vector2(0f, -200f), new Vector2(760f, 110f));
+            Portrait((RectTransform)confirm.transform, Center, new Vector2(0f, -260f), new Vector2(760f, 110f));
             MakePrimary(confirm);
 
             var pass = overlay.gameObject.AddComponent<PassScreenPanel>();
@@ -1029,6 +1052,7 @@ namespace Escoba.Editor.Build
             portrait.AnchoredPosition = position;
             portrait.SizeDelta = size;
             portrait.FontSize = fontSize;
+            portrait.Visible = rect.gameObject.activeSelf;
             return Portrait(rect, portrait);
         }
 

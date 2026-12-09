@@ -53,6 +53,8 @@ namespace Escoba.Presentation
         private readonly Dictionary<int, CardView> _faceViews = new Dictionary<int, CardView>();
         private float _lastHoverSound = -1f;
         private bool _relayoutPending;
+        private (CardView View, IReadOnlyList<Card> Captured)? _landing;
+        private (int Seat, List<Card> Cards)? _sweep;
         private readonly List<Card> _viewerHand = new List<Card>();
         private readonly List<Card> _table = new List<Card>();
         private List<CardView>[] _backs = new List<CardView>[0];
@@ -130,7 +132,9 @@ namespace Escoba.Presentation
         /// <summary>
         /// Vuelve a colocar al momento todas las cartas con las anclas y el perfil de la
         /// orientación actual. Se llama sola al girar la pantalla (al final del fotograma, cuando
-        /// el Canvas ya tiene su escala nueva).
+        /// el Canvas ya tiene su escala nueva). Corta movimientos, giros, elevaciones y arrastres;
+        /// conserva la selección (la carta elegida sigue subida y las capturas marcadas). Si hay
+        /// un evento reproduciéndose, sus siguientes movimientos ya usan las anclas nuevas.
         /// </summary>
         public void Relayout()
         {
@@ -140,7 +144,42 @@ namespace Escoba.Presentation
             }
 
             Canvas.ForceUpdateCanvases();
+            foreach (CardView view in _faceViews.Values)
+            {
+                if (view.gameObject.activeSelf)
+                {
+                    // Las que no están en el modelo (camino de una baza) se quedan en su destino;
+                    // las demás las recoloca LayoutAll con las anclas nuevas.
+                    view.CancelDrag();
+                    view.ResetPose();
+                    view.SnapTo(view.Destination);
+                }
+            }
+
+            foreach (List<CardView> backs in _backs)
+            {
+                foreach (CardView back in backs)
+                {
+                    back.ResetPose();
+                }
+            }
+
             LayoutAll(false);
+            if (_landing.HasValue)
+            {
+                _landing.Value.View.SetHeight(CardHeight);
+                _landing.Value.View.SnapTo(LandingPosition(_landing.Value.Captured));
+            }
+
+            if (_sweep.HasValue)
+            {
+                Vector2 pile = PilePosition(_sweep.Value.Seat);
+                foreach (Card card in _sweep.Value.Cards)
+                {
+                    _faceViews[card.Id].SetHeight(CardHeight);
+                    _faceViews[card.Id].SnapTo(pile);
+                }
+            }
         }
 
         private void OnEnable()
@@ -499,6 +538,8 @@ namespace Escoba.Presentation
 
         private void HideAllCards()
         {
+            _landing = null;
+            _sweep = null;
             if (_selection != null)
             {
                 EndHumanTurn();
@@ -686,8 +727,8 @@ namespace Escoba.Presentation
             LayoutSeat(e.Seat, true);
 
             // La carta jugada se posa sobre las capturadas, que se resaltan un instante.
-            Vector2 target = e.Captured.Select(c => _faceViews[c.Id].Rect.anchoredPosition).Aggregate(Vector2.zero, (a, b) => a + b) / e.Captured.Count;
-            played.MoveTo(target + new Vector2(0f, 30f), MoveTime);
+            _landing = (played, e.Captured);
+            played.MoveTo(LandingPosition(e.Captured), MoveTime);
             TiltInFlight(played);
             Sounds.Play(SoundCue.PlayCard, MoveTime * 0.8f);
             foreach (Card card in e.Captured)
@@ -696,11 +737,26 @@ namespace Escoba.Presentation
             }
 
             yield return Wait(MoveTime + (_capturePause / Mathf.Max(0.01f, Speed)));
+            _landing = null;
             yield return CelebrateGoldSeven(e);
 
             var cards = new List<Card> { e.PlayedCard };
             cards.AddRange(e.Captured);
             yield return SweepToPile(e.Seat, cards, e.IsEscoba ? 1 : 0, e.IsEscoba ? Localization.Get("game.escoba") : null);
+        }
+
+        private Vector2 PilePosition(int seat) => LayerPosition(_seatPanels[SlotOf(seat)].PileAnchor);
+
+        /// <summary>Punto donde se posa la carta jugada: sobre el centro de las que captura.</summary>
+        private Vector2 LandingPosition(IReadOnlyList<Card> captured)
+        {
+            Vector2 sum = Vector2.zero;
+            foreach (Card card in captured)
+            {
+                sum += _faceViews[card.Id].Destination;
+            }
+
+            return (sum / Mathf.Max(1, captured.Count)) + new Vector2(0f, 30f);
         }
 
         /// <summary>Si la captura incluye el siete de oros: la carta late, destellos y aviso corto.</summary>
@@ -735,7 +791,8 @@ namespace Escoba.Presentation
 
         private IEnumerator SweepToPile(int seat, List<Card> cards, int escobas, string banner)
         {
-            Vector2 pile = LayerPosition(_seatPanels[SlotOf(seat)].PileAnchor);
+            Vector2 pile = PilePosition(seat);
+            _sweep = (seat, cards);
             Sounds.Play(SoundCue.Capture);
             foreach (Card card in cards)
             {
@@ -746,6 +803,7 @@ namespace Escoba.Presentation
             }
 
             yield return Wait(MoveTime);
+            _sweep = null;
             foreach (Card card in cards)
             {
                 _faceViews[card.Id].gameObject.SetActive(false);

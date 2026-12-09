@@ -30,6 +30,12 @@ namespace Escoba.Presentation
 
         [SerializeField] private float _columnsCenterX = 285f;
 
+        [Header("Vertical")]
+        [SerializeField] private float _portraitColumnSpacing = 128f;
+        [SerializeField] private float _portraitColumnsCenterX = 200f;
+        [Tooltip("Orientación de la interfaz; sin él se usan siempre las columnas horizontales.")]
+        [SerializeField] private ScreenOrientationWatcher _orientation;
+
         [Header("Animación")]
         [Tooltip("Panel interior (crece al entrar). Opcional.")]
         [SerializeField] private RectTransform _panel;
@@ -40,6 +46,7 @@ namespace Escoba.Presentation
         private readonly List<bool> _lineHasPoints = new List<bool>();
         private Action _onNext;
         private Coroutine _reveal;
+        private int _used;
 
         /// <summary>Multiplicador de velocidad de la animación (el de la mesa).</summary>
         public float Speed { get; set; } = 1f;
@@ -111,7 +118,7 @@ namespace Escoba.Presentation
             }
 
             _labels.text = labels.ToString();
-            float firstX = _columnsCenterX - ((used - 1) * _columnSpacing / 2f);
+            _used = used;
             for (int c = 0; c < _columns.Length; c++)
             {
                 bool visible = c < used;
@@ -124,15 +131,50 @@ namespace Escoba.Presentation
 
                 _columns[c].text = values[c].ToString();
                 _headers[c].text = c < columnNames.Count ? columnNames[c] : string.Empty;
-                float x = firstX + (c * _columnSpacing);
-                _columns[c].rectTransform.anchoredPosition = new Vector2(x, _columns[c].rectTransform.anchoredPosition.y);
-                _headers[c].rectTransform.anchoredPosition = new Vector2(x, _headers[c].rectTransform.anchoredPosition.y);
             }
+
+            PlaceColumns();
 
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
             StopReveal();
             _reveal = StartCoroutine(Reveal());
+        }
+
+        /// <summary>Centra las columnas visibles con la separación de la orientación actual.</summary>
+        private void PlaceColumns()
+        {
+            bool portrait = _orientation != null && _orientation.Current == UiOrientation.Portrait;
+            float spacing = portrait ? _portraitColumnSpacing : _columnSpacing;
+            float center = portrait ? _portraitColumnsCenterX : _columnsCenterX;
+            float firstX = center - ((_used - 1) * spacing / 2f);
+            for (int c = 0; c < _used && c < _columns.Length; c++)
+            {
+                float x = firstX + (c * spacing);
+                _columns[c].rectTransform.anchoredPosition = new Vector2(x, _columns[c].rectTransform.anchoredPosition.y);
+                _headers[c].rectTransform.anchoredPosition = new Vector2(x, _headers[c].rectTransform.anchoredPosition.y);
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (_orientation != null)
+            {
+                _orientation.Changed += OnOrientationChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_orientation != null)
+            {
+                _orientation.Changed -= OnOrientationChanged;
+            }
+        }
+
+        private void OnOrientationChanged(UiOrientation orientation)
+        {
+            PlaceColumns();
         }
 
         /// <summary>Oculta el panel.</summary>

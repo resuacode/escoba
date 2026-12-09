@@ -26,6 +26,7 @@ namespace Escoba.Presentation
         [SerializeField, Min(0f)] private float _margin = 24f;
 
         private CanvasScaler _scaler;
+        private Canvas _canvas;
         private Rect _lastSafe;
         private Vector2Int _lastScreen;
         private UiOrientation _lastOrientation;
@@ -58,7 +59,27 @@ namespace Escoba.Presentation
         private void OnEnable()
         {
             _scaler = GetComponent<CanvasScaler>();
+            _canvas = GetComponent<Canvas>();
             _scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            if (_watcher != null)
+            {
+                _watcher.Changed += OnOrientationChanged;
+            }
+
+            Apply();
+        }
+
+        private void OnDisable()
+        {
+            if (_watcher != null)
+            {
+                _watcher.Changed -= OnOrientationChanged;
+            }
+        }
+
+        private void OnOrientationChanged(UiOrientation orientation)
+        {
+            // En el mismo fotograma del giro: así la mesa se recoloca ya con la escala nueva.
             Apply();
         }
 
@@ -85,7 +106,13 @@ namespace Escoba.Presentation
 
             Vector2 reference = ReferenceFor(_lastOrientation);
             _scaler.referenceResolution = reference;
-            _scaler.scaleFactor = Mathf.Max(0.01f, ComputeScale(_lastSafe.size, reference, _margin));
+            float scale = Mathf.Max(0.01f, ComputeScale(_lastSafe.size, reference, _margin));
+            _scaler.scaleFactor = scale;
+            if (_canvas != null)
+            {
+                // CanvasScaler lo aplicaría en su Update, quizá un fotograma después.
+                _canvas.scaleFactor = scale;
+            }
         }
     }
 }

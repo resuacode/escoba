@@ -350,12 +350,40 @@ namespace Escoba.Presentation
             }
         }
 
+        /// <summary>Indica si la carta se está arrastrando ahora.</summary>
+        public bool IsDragging { get; private set; }
+
+        /// <summary>
+        /// Corta un arrastre en curso (p. ej. al girar la pantalla): el resto de eventos de ese
+        /// arrastre se ignoran y la carta queda donde la coloque la mesa.
+        /// </summary>
+        public void CancelDrag()
+        {
+            IsDragging = false;
+        }
+
+        /// <summary>
+        /// Vuelve a la postura de reposo al momento: sin movimiento en curso, sin giro y sin
+        /// elevación (la colocación la decide luego la mesa).
+        /// </summary>
+        public void ResetPose()
+        {
+            StopMove();
+            StopTilt();
+            if (Lifted)
+            {
+                SetLifted(false, false);
+            }
+        }
+
         public void OnBeginDrag(PointerEventData eventData)
         {
             if (!DragEnabled)
             {
                 return;
             }
+
+            IsDragging = true;
 
             StopMove();
             transform.SetAsLastSibling();
@@ -364,7 +392,7 @@ namespace Escoba.Presentation
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (!DragEnabled)
+            if (!DragEnabled || !IsDragging)
             {
                 return;
             }
@@ -380,10 +408,12 @@ namespace Escoba.Presentation
 
         public void OnEndDrag(PointerEventData eventData)
         {
-            if (!DragEnabled)
+            if (!DragEnabled || !IsDragging)
             {
                 return;
             }
+
+            IsDragging = false;
 
             DragEnded?.Invoke(this, eventData);
         }
@@ -395,6 +425,7 @@ namespace Escoba.Presentation
 
         private void OnDisable()
         {
+            IsDragging = false;
             _move = null;
             _tilt = null;
             transform.localRotation = Quaternion.identity;

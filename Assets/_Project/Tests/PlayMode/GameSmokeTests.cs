@@ -449,6 +449,132 @@ namespace Escoba.Tests.PlayMode
             Assert.That(table.Layout.MaxTableCardsPerRow, Is.EqualTo(TableLayoutProfile.Landscape.MaxTableCardsPerRow));
         }
 
+        [UnityTest]
+        public IEnumerator Rotation_DuringDealsAndCaptures_TableStaysConsistentAndOnScreen()
+        {
+            yield return EnsureAppContext();
+            GameController controller = null;
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, 3), true, 1f, c => controller = c);
+            var watcher = Object.FindFirstObjectByType<ScreenOrientationWatcher>();
+            Transform safeArea = Object.FindFirstObjectByType<SafeArea>().transform;
+
+            // Giros a velocidad normal (reparto y primeras jugadas con cartas en vuelo) y luego
+            // rápida hasta el final. Si la mesa deja de coincidir con el motor, GameController
+            // escribe un error y el test falla.
+            int rotations = 0;
+            float start = Time.realtimeSinceStartup;
+            while (controller.State == null || controller.State.Phase != GamePhase.GameOver)
+            {
+                if (rotations == 30)
+                {
+                    controller.SetDebugSpeed(40f);
+                }
+
+                UiOrientation next = rotations % 2 == 0 ? UiOrientation.Portrait : UiOrientation.Landscape;
+                watcher.ForceOrientation(next);
+                rotations++;
+                yield return null;
+
+                // Tras recolocar, ninguna carta queda fuera de la pantalla (ni camino de una baza
+                // que estaba en otro sitio).
+                Rect safe = ScreenRect(safeArea);
+                foreach (CardView card in Object.FindObjectsByType<CardView>(FindObjectsSortMode.None))
+                {
+                    Assert.That(Contains(safe, ScreenRect(card.Rect)), Is.True,
+                        $"giro {rotations} ({next}): {(card.Card.HasValue ? card.Card.Value.ToString() : "dorso")} fuera de la pantalla " +
+                        $"(carta {ScreenRect(card.Rect)}, pantalla {safe}, pos {card.Rect.anchoredPosition}, destino {card.Destination}, moviéndose {card.IsMoving})");
+                }
+
+                yield return new WaitForSecondsRealtime(rotations < 30 ? 0.11f : 0.03f);
+                Assert.That(Time.realtimeSinceStartup - start, Is.LessThan(GameTimeoutSeconds), $"semilla {controller.Seed}: la partida no terminó a tiempo");
+            }
+
+            Assert.That(rotations, Is.GreaterThan(30));
+        }
+
+        [UnityTest]
+        public IEnumerator Rotation_WhileDragging_CancelsDragAndKeepsSelection()
+        {
+            yield return EnsureAppContext();
+            GameController controller = null;
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, 2), false, 40f, c => controller = c);
+            var watcher = Object.FindFirstObjectByType<ScreenOrientationWatcher>();
+            var table = Object.FindFirstObjectByType<TablePresenter>();
+            yield return WaitFor(() => table.IsWaitingForHuman, 20f);
+            Assert.That(table.IsWaitingForHuman, Is.True);
+
+            IReadOnlyList<Card> hand = controller.ViewFor(table.ViewerSeat).Hand;
+            CardView[] views = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
+                .Where(v => v.Card.HasValue && hand.Contains(v.Card.Value)).ToArray();
+            yield return WaitFor(() => views.All(v => !v.IsMoving), 5f);
+            CardView dragged = views[0];
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { position = dragged.Rect.position };
+
+            dragged.OnBeginDrag(pointer);
+            Assert.That(dragged.IsDragging, Is.True);
+            Assert.That(dragged.Highlight, Is.EqualTo(CardHighlight.Selected), "arrastrar elige la carta");
+            pointer.delta = new Vector2(0f, 200f);
+            dragged.OnDrag(pointer);
+
+            watcher.ForceOrientation(UiOrientation.Portrait);
+            yield return null;
+            yield return null;
+
+            Assert.That(dragged.IsDragging, Is.False, "el giro corta el arrastre");
+            Vector2 placed = dragged.Rect.anchoredPosition;
+            dragged.OnDrag(pointer);
+            Assert.That(dragged.Rect.anchoredPosition, Is.EqualTo(placed), "el resto del arrastre se ignora");
+            dragged.OnEndDrag(pointer);
+            Assert.That(table.IsWaitingForHuman, Is.True, "soltar tras el giro no juega la carta");
+
+            Assert.That(dragged.Highlight, Is.EqualTo(CardHighlight.Selected), "la selección se conserva");
+            Assert.That(dragged.Rect.anchoredPosition, Is.EqualTo(dragged.Destination));
+            foreach (CardView other in views.Where(v => v != dragged))
+            {
+                Assert.That(dragged.Destination.y, Is.GreaterThan(other.Destination.y), "la elegida sigue subida");
+                Assert.That(other.IsMoving, Is.False);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Portrait_Overlays_FitOnScreen()
+        {
+            yield return EnsureAppContext();
+            yield return LoadGame(MatchConfig.Versus(DefaultPreset(), BotDifficulty.Easy, 4, true), false, 40f, c => { });
+            Object.FindFirstObjectByType<ScreenOrientationWatcher>().ForceOrientation(UiOrientation.Portrait);
+            yield return null;
+            Rect safe = ScreenRect(Object.FindFirstObjectByType<SafeArea>().transform);
+
+            var panels = new (Component overlay, string panel)[]
+            {
+                (Object.FindFirstObjectByType<RoundSummaryPanel>(FindObjectsInactive.Include), "Panel"),
+                (Object.FindFirstObjectByType<GameOverPanel>(FindObjectsInactive.Include), "Panel"),
+                (Object.FindFirstObjectByType<PassScreenPanel>(FindObjectsInactive.Include), "Panel"),
+                (Object.FindFirstObjectByType<PausePanel>(FindObjectsInactive.Include), "Content"),
+                (Object.FindFirstObjectByType<TutorialPanel>(FindObjectsInactive.Include), "Content"),
+            };
+
+            foreach ((Component overlay, string panelName) in panels)
+            {
+                Assert.That(overlay, Is.Not.Null);
+                Transform panel = overlay.transform.Find(panelName);
+                Rect panelRect = ScreenRect(panel);
+                Assert.That(Contains(safe, panelRect), Is.True, $"{overlay.name}/{panelName} cabe en la zona segura");
+                foreach (Transform child in overlay.transform.GetComponentsInChildren<Transform>(true))
+                {
+                    if (child == overlay.transform || child == panel || child.parent != overlay.transform && child.parent != panel)
+                    {
+                        continue;
+                    }
+
+                    if (child.GetComponent<TMP_Text>() != null || child.GetComponent<UnityEngine.UI.Button>() != null)
+                    {
+                        Assert.That(Contains(panelRect, ScreenRect(child)), Is.True, $"{overlay.name}/{child.name} dentro de su panel");
+                    }
+                }
+            }
+        }
+
         private static Rect ScreenRect(Transform transform)
         {
             var corners = new Vector3[4];

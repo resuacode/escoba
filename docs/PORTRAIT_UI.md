@@ -77,13 +77,15 @@ Plan del hito **M7**: que el juego se vea y se juegue bien con el móvil en vert
   Como la mesa ya se pinta a partir de anclas y del estado visual (`_viewerHand`, `_table`, `_backs`), no hay que consultar el motor.
 - Si llega un giro mientras se reproduce un evento (reparto, captura, barrido a la baza), la corrutina del evento sigue y sus siguientes movimientos ya usan las anclas nuevas. Lo que estaba a mitad de vuelo se coloca en su destino nuevo.
 - La selección en curso (carta elegida y capturas marcadas) se conserva. Un arrastre activo se cancela y la carta vuelve a la mano.
-- Superposiciones que tienen que reacomodarse sin perder su estado:
-  - pantalla de pase;
-  - resumen de ronda;
-  - fin de partida;
-  - pausa;
-  - tutorial;
-  - aviso «¡Escoba!» y partículas.
+- Las cartas que no están en el modelo también se recolocan: la jugada que se posa sobre las que captura (sobre su sitio nuevo) y las que van a una baza (a la baza en su sitio nuevo), con el tamaño de carta de la orientación nueva.
+- `SafeCanvasScaler` aplica la escala nueva en el mismo fotograma del giro (escucha `Changed` y fija `Canvas.scaleFactor`), para que nada se vea un fotograma con la escala vieja.
+- Superposiciones que se reacomodan sin perder su estado:
+  - pantalla de pase: panel de 1000×900 con textos en varias líneas;
+  - resumen de ronda: panel de 1000×900, conceptos a la izquierda y columnas estrechas; `RoundSummaryPanel` recentra las columnas al girar;
+  - fin de partida y pausa: ya caben (1000 y 900 de ancho);
+  - tutorial: franja a lo ancho arriba, con el texto a la izquierda y los botones a la derecha; tapa la ficha del rival y deja ver su mano, la mesa, la mano propia y los botones de jugada;
+  - aviso «¡Escoba!» (recolocado en la fase 2) y partículas (salen de las cartas o de la mesa, que ya están en su sitio).
+- La escena de juego sigue sin girar sola (`_portraitSupported` falso) hasta la fase 5: desde la pausa se abren Ajustes y Cómo se juega, que aún no tienen diseño vertical.
 
 ## 6. Menús en vertical
 
