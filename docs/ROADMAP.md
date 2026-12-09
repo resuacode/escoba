@@ -88,6 +88,8 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0
 - [x] Versión **0.6.0** con el tutorial guiado (2026-11-30)
 - [ ] Builds Windows, Android, iOS, WebGL y optimización
 - [ ] Sustitución por la baraja española propia
+- [x] Lavado de cara de la interfaz: tema `UiTheme` pixel art (madera, papel, dorado), fuentes Alegreya, carta elevada al pasar el ratón o pulsarla, sombras y marco de turno que late (2026-12-09)
+- [x] Contador animado en el marcador y giro de la carta al jugarla (2026-12-09)
 
 ## M6 — Online con Photon Fusion 2 (Shared Mode)
 - [x] Instalar Fusion 2.1.4, crear App ID (plan gratuito: 100 CCU, una app) y revisar límites: RPC de 512 bytes por defecto (2026-12-02)
@@ -113,3 +115,12 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0
 - [ ] Cómo localizar el identificador de un jugador problemático (botón «Copiar ID» o denuncias); de momento se busca a mano en `players`
 - [ ] Reconexión y reinicio de ronda si cae el Master Client
 - [x] Menús online y textos es/gl/en (gallego revisado con el DRAG: anfitrión, agardar, sala) (2026-12-02)
+
+## M7 — Interfaz vertical (móvil en portrait)
+Diseño y decisiones en [PORTRAIT_UI.md](PORTRAIT_UI.md): giro libre en cualquier momento (también en mitad de la partida), mesa vertical para 2, 3 y 4 jugadores, Android y web.
+- [ ] **Fase 1 · Base**: `ScreenOrientationWatcher` + `UiOrientationRules` (histéresis), `SafeCanvasScaler` con referencia 1080×1920, `OrientationLayout` y ayudante `Portrait(...)` en `SceneBuilder`, giro a vertical en Android y plantilla WebGL a ventana completa; tests EditMode
+- [ ] **Fase 2 · Mesa 2 jugadores**: `TableLayoutProfile` por orientación (cartas de 220 px, 4 por fila en la mesa), marcador, fichas, mazo, indicaciones y botones recolocados; partida bot-vs-bot en vertical
+- [ ] **Fase 3 · Mesa 3-4 jugadores**: `SeatLayout` vertical (rivales en fila arriba: `TopLeft`/`Top`/`TopRight`), fichas compactas, marcador desplegable, parejas
+- [ ] **Fase 4 · Giro en mitad de la partida**: `TablePresenter.Relayout()` (cartas en vuelo a su nuevo destino, selección conservada, arrastre cancelado), superposiciones (pase, resumen, fin, pausa, tutorial, avisos); tests de giro durante reparto y captura
+- [ ] **Fase 5 · Menús**: menú principal, Nueva partida (una columna con desplazamiento), Ajustes, Cómo se juega, Créditos, Online
+- [ ] **Fase 6 · QA y documentación**: capturas 1080×1920 / 1080×2400 / tablet / 1920×1080, Android real, Chrome Android y Safari iOS; fondo de mesa vertical si hace falta; GDD, ARCHITECTURE, ART_GUIDE y CHANGELOG
