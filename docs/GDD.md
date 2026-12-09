@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Versión del documento** | 0.5.0 |
-| **Fecha** | 2026-11-23 |
+| **Versión del documento** | 0.7.0 |
+| **Fecha** | 2026-12-09 |
 | **Estado** | Borrador inicial (hito M0) |
 | **Motor** | Unity 6000.3.11f1 · uGUI · URP |
 | **Plataformas** | Windows, Android, iOS, WebGL |
@@ -27,7 +27,8 @@
 ## 2. Público y plataformas
 - Público: jugadores casuales hispanohablantes de 12 a 80+ años que conocen la Escoba; secundario, quien quiera aprenderla (tutorial).
 - **Windows**: ratón (clic y arrastrar), resolución base 1920×1080, ventana redimensionable.
-- **Android/iOS**: táctil, orientación **solo horizontal** (landscape izquierda/derecha), safe area, objetivos táctiles ≥ 48 dp.
+- **Android/iOS**: táctil, **giro libre** (horizontal en los dos sentidos y vertical, también en mitad de la partida; se respeta el bloqueo de giro del sistema), safe area, objetivos táctiles ≥ 48 dp. Diseño vertical: [PORTRAIT_UI.md](PORTRAIT_UI.md).
+- **Web y Windows**: si la ventana es más alta que ancha, se usa el diseño vertical.
 - **WebGL**: navegador de escritorio y móvil; sin hilos; carga inicial < 20 MB comprimidos.
 
 ## 3. Modos de juego
@@ -129,6 +130,26 @@ Escenas Unity: `Boot` (inicialización, carga de ajustes y skin), `MainMenu` (me
 - 3 jugadores: rivales arriba‑izquierda y arriba‑derecha. 4 jugadores: compañero arriba, rivales a los lados; el marcador muestra parejas.
 - La mano del jugador activo abajo; las demás manos, dorsos con recuento.
 
+### 7.2 bis Mesa en vertical (móvil)
+```
+┌──────────────────────────────┐
+│ Marcador (barra)      [☰]    │
+│    Rival   🂠🂠🂠               │
+│                              │
+│   ┌──┐ ┌──┐ ┌──┐ ┌──┐        │
+│   │5o│ │3c│ │Sb│ │7e│     MESA│
+│   └──┘ └──┘ └──┘ └──┘        │
+│                              │
+│ Mazo  ┌───┐┌───┐┌───┐  7/15  │
+│ [▮18] │ 7 ││ C ││ 1 │        │
+│       └───┘└───┘└───┘        │
+│ Tú · Baza [Deshacer][Jugar]  │
+└──────────────────────────────┘
+```
+- Mesa de 4 cartas por fila; mano propia más grande (240 de alto) con el mazo a la izquierda y la suma a la derecha; botones a la altura del pulgar.
+- 3 y 4 jugadores: los rivales (y el compañero) van en fila arriba, cada uno con su ficha sobre su mano.
+- Pase, resumen, fin, pausa y tutorial usan paneles de 1000 de ancho; los menús, una sola columna sin desplazamiento.
+
 ### 7.3 Pantalla de pase (hot‑seat)
 ```
 ┌──────────────────────────────────────────────┐
@@ -211,6 +232,7 @@ Lectura: los objetivos se cumplen con margen. El nivel Fácil resulta muy débil
   - Las cartas de Kenney son **pixel art**: la carta ocupa 42×60 px dentro de un lienzo de 64×64 (`Cards (large)`). Se importan con filtro *Point*, sin compresión, con el rect del sprite recortado a la carta, y se escalan por múltiplos enteros para que no se vean borrosas. El `CardSkin` guarda la relación de aspecto de cada baraja, de modo que el layout se adapta al cambiar a la baraja propia.
 - UI (implementado): aire de partida de cartas tradicional sin recargar. Paneles con marco de madera, filete dorado y fondo de tapete oscuro; botones de papel con bisel; botón principal dorado; opción elegida con doble filete dorado; adorno dorado bajo los títulos. Todo pixel art 9‑slice a escala ×3 (como las cartas en mano), definido en `UiTheme`.
 - Tipografía: **Alegreya SC** para títulos (con sombra) y **Alegreya Sans** para textos y botones, con cifras de caja alta. Paleta ([escoba_palette.gpl](escoba_palette.gpl)): verde tapete, papel/crema, madera, dorado (oros), rojo (copas), azul (espadas), verde oscuro (bastos).
+- En vertical se usa el mismo arte: el fondo de mesa se recorta al centro (ver [ART_GUIDE.md](ART_GUIDE.md)) y las cartas de la mano propia crecen a 240 de alto.
 - Marcadores de escoba: la carta con la que se hizo escoba se coloca girada 90° en la baza.
 
 ## 11. Audio
@@ -297,7 +319,8 @@ Lectura: los objetivos se cumplen con margen. El nivel Fácil resulta muy débil
 | Fecha | Decisión |
 |---|---|
 | 2026-11-23 | Punto de **Setenta** con la regla clásica (ver §4); se elimina la variante "más sietes". Empate: nadie puntúa por defecto (configurable). |
-| 2026-11-23 | Móvil **solo en horizontal**. |
+| 2026-11-23 | Móvil **solo en horizontal**. (Sustituida el 2026-12-09.) |
+| 2026-12-09 | **Giro libre** en móvil, web y ventana: interfaz vertical completa para 2, 3 y 4 jugadores, también al girar en mitad de la partida (M7). |
 | 2026-11-23 | **Captura obligatoria** por defecto. |
 | 2026-11-23 | Online con **Photon Fusion 2 (Shared Mode)**. |
 | 2026-11-23 | Localización con **sistema propio JSON + componente `LocalizedText`** (§14). |
@@ -311,3 +334,4 @@ Lectura: los objetivos se cumplen con margen. El nivel Fácil resulta muy débil
 | 0.4.0 | 2026-11-23 | M2 implementado: mesa 1v1, menú y configuración; gallego añadido como tercer idioma. |
 | 0.6.0 | 2026-11-25 | M5 (1.ª parte): ajustes, pausa, efectos de sonido; gallego como idioma por defecto. |
 | 0.5.0 | 2026-11-23 | M3 implementado: hot-seat con pantalla de pase, 3-4 jugadores, parejas, asientos Humano/IA. Disposición: el que mira abajo, el siguiente a su derecha. Nombres por defecto (nombres personalizados pendientes). |
+| 0.7.0 | 2026-12-09 | M7: interfaz vertical y giro libre (§2, §7.2 bis); nuevo aspecto visual y tipografía (§10). |

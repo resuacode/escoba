@@ -80,8 +80,8 @@ docs/                   Documentación
 | Plataforma | Notas |
 |---|---|
 | Windows | File → Build Profiles → Windows; 1920×1080 base, ventana redimensionable |
-| Android | Orientación horizontal, IL2CPP, ARM64 |
-| iOS | Orientación horizontal, requiere macOS + Xcode para compilar |
+| Android | Giro libre (horizontal y vertical), IL2CPP, ARM64 |
+| iOS | Giro libre (horizontal y vertical), requiere macOS + Xcode para compilar |
 | WebGL | Compresión Brotli; sin hilos |
 
 ## CI/CD

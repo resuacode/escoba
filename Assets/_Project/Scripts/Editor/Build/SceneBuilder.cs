@@ -130,7 +130,9 @@ namespace Escoba.Editor.Build
 
             TextMeshProUGUI title = CreateText(safe, "Title", "app.title", 160f, TextAlignmentOptions.Center, Gold);
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -165f), new Vector2(1200f, 200f));
-            PortraitMove(title.rectTransform, new Vector2(0f, -190f), new Vector2(1000f, 200f));
+            // En vertical, anclado al centro como la botonera: en móviles más alargados que 9:16
+            // título y botonera bajan juntos en lugar de separarse.
+            Portrait(title.rectTransform, Center, new Vector2(0f, 770f), new Vector2(1000f, 200f));
             TitleStyle(title);
             AddDivider(title, 0f).rectTransform.sizeDelta *= 1.5f;
 

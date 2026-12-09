@@ -95,6 +95,8 @@ sequenceDiagram
 
 **Escenas generadas por código**: `Escoba.Editor.Build.SceneBuilder` (menú `Escoba/Build/Rebuild All`) crea `Boot`, `MainMenu`, `Game` y `Prefabs/CardView.prefab`, y `DefaultAssetsBuilder` crea presets, `CardSkin_Kenney`, el tema de interfaz (`UiThemeBuilder`: fuentes TMP estáticas y `UiTheme`) y `GameSettings`. Los sprites de interfaz (`Art/UI`) los genera `UiSpriteGenerator` (`Escoba/Build/Generate UI Sprites`) y se importan como pixel art con sus bordes 9‑slice (`UiArtPostprocessor`). Los cambios de maquetación se hacen en el constructor (reproducible y revisable en git), no a mano en la escena.
 
+**Interfaz vertical (M7)**: cada elemento que cambia en vertical lleva un `OrientationLayout` con su colocación horizontal y vertical, declarada en el constructor con `SceneBuilder.Portrait(...)` (anclas propias), `PortraitMove(...)` (conserva las anclas) o `PortraitRow(...)`. `ScreenOrientationWatcher` (uno por escena, `_portraitSupported` activo en todas) decide la orientación por el tamaño de pantalla y aplica las colocaciones; `SafeCanvasScaler` cambia al diseño de 1080×1920 y `TablePresenter.Relayout()` recoloca las cartas al momento. Las vistas que calculan posiciones por código (`TablePresenter`, `RoundSummaryPanel`, `HowToPlayPanel`) escuchan `Changed` o el cambio de tamaño de su rect. Detalle en [PORTRAIT_UI.md](PORTRAIT_UI.md).
+
 ## Capa de red (M6, en curso)
 Carpeta `Assets/_Project/Scripts/Net/`, namespace `Escoba.Net` (C# puro). Funciona sin Photon: el transporte es una interfaz mínima y Fusion se enchufará debajo.
 

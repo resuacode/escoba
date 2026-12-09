@@ -123,4 +123,8 @@ Diseño y decisiones en [PORTRAIT_UI.md](PORTRAIT_UI.md): giro libre en cualquie
 - [x] **Fase 3 · Mesa 3-4 jugadores**: rivales en fila arriba (los huecos Derecha/Izquierda se recolocan arriba a los lados y `SeatLayout.IsVertical(slot, orientación)` pone sus manos en fila), marcador en barra de tres líneas con los bandos repartiéndose el ancho, parejas. Hecho 2026-12-09
 - [x] **Fase 4 · Giro en mitad de la partida**: `TablePresenter.Relayout()` (cartas en vuelo a su nuevo destino, selección conservada, arrastre cancelado), superposiciones (pase, resumen, fin, pausa, tutorial, avisos); tests de giro durante reparto y captura. Hecho 2026-12-09; el giro automático en la escena de juego se activa con la fase 5 (Ajustes y Cómo se juega se abren desde la pausa)
 - [x] **Fase 5 · Menús**: menú principal, Nueva partida, Ajustes, Cómo se juega, Créditos y Online en una columna (sin desplazamiento: todo cabe); giro automático activado en todas las escenas. Hecho 2026-12-09
-- [ ] **Fase 6 · QA y documentación**: capturas 1080×1920 / 1080×2400 / tablet / 1920×1080, Android real, Chrome Android y Safari iOS; fondo de mesa vertical si hace falta; GDD, ARCHITECTURE, ART_GUIDE y CHANGELOG
+- [ ] **Fase 6 · QA y documentación**:
+  - [x] Capturas en el editor a 1080×1920, 1080×2400, 1200×1920 (tableta) y 1920×1080, con giro en mitad de la partida (2026-12-09)
+  - [x] Fondo de mesa: vale el actual (se recorta a una franja central); variante vertical solo si se dibuja un fondo con adornos
+  - [x] GDD, ARCHITECTURE, ART_GUIDE, README y CHANGELOG (2026-12-09)
+  - [ ] Android real, Chrome Android y Safari iOS

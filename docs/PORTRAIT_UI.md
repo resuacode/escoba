@@ -99,6 +99,8 @@ Plan del hito **M7**: que el juego se vea y se juegue bien con el móvil en vert
 | Online | Entrada en una columna de 1000×1840 (nombre, partida rápida, crear, unirse, salas); en la sala de espera, código, asientos y avisos en columna |
 | Pausa, resumen, fin de partida, tutorial | Paneles al ancho de la pantalla; el resumen usa columnas más estrechas |
 
+En pantallas más alargadas que 9:16 (1080×2400) los menús y la mesa quedan centrados con el mismo hueco arriba y abajo; solo el marcador y el botón Menú van pegados arriba. Por eso el título del menú principal se ancla al centro en vertical (si fuera arriba, se separaría de la botonera).
+
 Al final no hizo falta desplazamiento: todo cabe en 1080×1920 con la zona segura. Lo comprueba `Portrait_Menus_FitOnScreenWithoutOverlapping` (PlayMode). La colocación vertical de los menús se declara con `SceneBuilder.PortraitMove` (conserva las anclas de horizontal) y `PortraitRow` (fila de botones).
 
 ## 7. Plataformas

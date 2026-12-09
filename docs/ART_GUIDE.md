@@ -2,7 +2,7 @@
 
 Qué imágenes necesita el juego, con qué tamaño y dónde van. Las cartas tienen su guía detallada en [CARD_ART_REPLACEMENT.md](CARD_ART_REPLACEMENT.md); aquí está el resumen de todo lo demás.
 
-El juego es **pixel art**: se dibuja a tamaño pequeño y se amplía por múltiplos enteros, sin suavizado. El diseño de pantalla de referencia es **1920×1080**. En pantallas más panorámicas (móviles 20:9) sobra ancho y en más cuadradas (tablets 4:3) sobra alto, así que lo importante debe ir siempre en el centro 16:9.
+El juego es **pixel art**: se dibuja a tamaño pequeño y se amplía por múltiplos enteros, sin suavizado. El diseño de pantalla de referencia es **1920×1080**. En pantallas más panorámicas (móviles 20:9) sobra ancho y en más cuadradas (tablets 4:3) sobra alto, así que lo importante debe ir siempre en el centro 16:9. Con el móvil en vertical el diseño de referencia pasa a ser **1080×1920** (ver [PORTRAIT_UI.md](PORTRAIT_UI.md)); las cartas y la interfaz usan el mismo arte.
 
 ## Resumen
 
@@ -29,7 +29,8 @@ El juego es **pixel art**: se dibuja a tamaño pequeño y se amplía por múltip
 - Dibuja a **720 × 360 px** (2:1). Se amplía ×3 hasta 2160 × 1080 y cubre la pantalla recortando lo que sobre:
   - en 16:9 se ve el centro **640 × 360**;
   - en móviles 20:9 se ve todo el ancho y se recorta un poco arriba y abajo (unos 18 px de dibujo por lado);
-  - en tablets 4:3 se ve solo el centro 480 × 360.
+  - en tablets 4:3 se ve solo el centro 480 × 360;
+  - **en vertical** (9:16) el fondo se amplía hasta cubrir el alto (unas ×5,3, sin escalado entero) y se ve solo una franja central de unos **200 × 360**. Por eso el tapete debe ser un patrón que aguante el recorte y la ampliación; los adornos del borde (baranda) no se ven en vertical. Si se quiere un fondo propio para vertical (360 × 720), habría que añadirlo como variante; de momento no existe.
 - Pon los detalles importantes (logo grabado en el tapete, adornos) en el centro **480 × 320**, que se ve en todas las pantallas. Los bordes deben poder recortarse sin que se note.
 - La mesa central (zona de cartas, 1000 × 440 en el diseño) se dibuja encima como un hueco hundido (`Art/UI/table_slot.png`). Si tu fondo ya la incluye, dímelo y la quito.
 - Colores oscuros o medios: encima van cartas claras, textos blancos y dorados.
