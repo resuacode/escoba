@@ -575,6 +575,87 @@ namespace Escoba.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator Portrait_Menus_FitOnScreenWithoutOverlapping()
+        {
+            yield return EnsureAppContext();
+            SceneManager.LoadScene(SceneNames.MainMenu);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<ScreenOrientationWatcher>().ForceOrientation(UiOrientation.Portrait);
+            yield return null;
+            Rect safe = ScreenRect(Object.FindFirstObjectByType<SafeArea>().transform);
+
+            // Paneles (activos o no: la colocación vertical se aplica a todos) y, dentro de cada
+            // uno, los contenedores cuyos controles no deben pisarse entre sí.
+            var panels = new (string panel, string[] groups)[]
+            {
+                ("MainPanel", new[] { "" }),
+                ("SetupPanel", new[] { "", "SeatRow0", "SeatRow1", "SeatRow2", "SeatRow3" }),
+                ("SettingsPanel", new[] { "", "FullscreenRow" }),
+                ("HowToPlayPanel", new[] { "" }),
+                ("CreditsPanel", new[] { "" }),
+                ("OnlinePanel", new[] { "EntryView", "RoomView", "RoomView/HostControls" }),
+            };
+
+            Transform root = Object.FindFirstObjectByType<SafeArea>().transform;
+            foreach ((string panelName, string[] groups) in panels)
+            {
+                Transform panel = root.Find(panelName);
+                Assert.That(panel, Is.Not.Null, panelName);
+                Rect panelRect = ScreenRect(panel);
+                Assert.That(Contains(safe, panelRect), Is.True, $"{panelName} cabe en la zona segura");
+
+                foreach (UnityEngine.UI.Graphic graphic in panel.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+                {
+                    if (graphic.transform == panel || graphic.GetComponentInParent<UnityEngine.UI.Selectable>(true) is UnityEngine.UI.Slider)
+                    {
+                        continue;
+                    }
+
+                    Assert.That(Contains(panelRect, ScreenRect(graphic.transform)), Is.True, $"{panelName}: {graphic.name} ({graphic.transform.parent.name}) dentro del panel");
+                }
+
+                foreach (string group in groups)
+                {
+                    Transform container = group.Length == 0 ? panel : panel.Find(group);
+                    Assert.That(container, Is.Not.Null, $"{panelName}/{group}");
+                    var controls = container.Cast<Transform>()
+                        .Where(t => t.gameObject.activeSelf && t.GetComponent<UnityEngine.UI.Selectable>() != null)
+                        .Select(t => (t.name, rect: ScreenRect(t))).ToArray();
+                    for (int i = 0; i < controls.Length; i++)
+                    {
+                        for (int j = i + 1; j < controls.Length; j++)
+                        {
+                            Assert.That(controls[i].rect.Overlaps(controls[j].rect), Is.False, $"{panelName}: {controls[i].name} pisa {controls[j].name}");
+                        }
+                    }
+                }
+            }
+
+            // Cómo se juega: en cada página, las cartas del ejemplo caben en el panel sin pisarse.
+            var howTo = Object.FindFirstObjectByType<HowToPlayPanel>(FindObjectsInactive.Include);
+            howTo.Open();
+            yield return null;
+            Rect howToRect = ScreenRect(howTo.transform);
+            for (int page = 0; page < howTo.PageCount; page++)
+            {
+                howTo.ShowPage(page);
+                Rect[] cards = howTo.transform.Find("Example").Cast<Transform>()
+                    .Where(t => t.gameObject.activeSelf && t.name.StartsWith("Card")).Select(ScreenRect).ToArray();
+                for (int i = 0; i < cards.Length; i++)
+                {
+                    Assert.That(Contains(howToRect, cards[i]), Is.True, $"página {page}: carta {i} dentro del panel");
+                    for (int j = i + 1; j < cards.Length; j++)
+                    {
+                        Assert.That(cards[i].Overlaps(cards[j]), Is.False, $"página {page}: cartas {i} y {j} se pisan");
+                    }
+                }
+            }
+
+            howTo.Close();
+        }
+
         private static Rect ScreenRect(Transform transform)
         {
             var corners = new Vector3[4];

@@ -130,6 +130,7 @@ namespace Escoba.Editor.Build
 
             TextMeshProUGUI title = CreateText(safe, "Title", "app.title", 160f, TextAlignmentOptions.Center, Gold);
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -165f), new Vector2(1200f, 200f));
+            PortraitMove(title.rectTransform, new Vector2(0f, -190f), new Vector2(1000f, 200f));
             TitleStyle(title);
             AddDivider(title, 0f).rectTransform.sizeDelta *= 1.5f;
 
@@ -139,6 +140,8 @@ namespace Escoba.Editor.Build
             Place(main, Center, new Vector2(0f, -120f), new Vector2(780f, 704f));
             VerticalLayout(main, 14f);
             main.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(0, 0, 44, 44);
+            // En vertical, botonera casi a lo ancho y botones más altos (a la medida del pulgar).
+            PortraitMove(main, new Vector2(0f, -40f), new Vector2(940f, 900f));
 
             Vector2 menuButton = new Vector2(660f, 76f);
             Button playAi = CreateButton(main, "PlayAiButton", "menu.play_ai", menuButton);
@@ -149,6 +152,11 @@ namespace Escoba.Editor.Build
             Button howTo = CreateButton(main, "HowToPlayButton", "menu.how_to_play", menuButton);
             Button settingsButton = CreateButton(main, "SettingsButton", "menu.settings", menuButton);
             Button quit = CreateButton(main, "QuitButton", "menu.quit", menuButton);
+            foreach (Button button in new[] { playAi, playLocal, playOnline, tutorial, howTo, settingsButton, quit })
+            {
+                var rect = (RectTransform)button.transform;
+                PortraitMove(rect, rect.anchoredPosition, new Vector2(820f, 98f));
+            }
 
             TextMeshProUGUI version = CreateText(safe, "Version", null, 24f, TextAlignmentOptions.BottomRight, new Color(1f, 1f, 1f, 0.6f));
             Place(version.rectTransform, new Vector2(1f, 0f), new Vector2(-220f, 30f), new Vector2(420f, 40f));
@@ -163,7 +171,10 @@ namespace Escoba.Editor.Build
             RectTransform setup = setupBackground.rectTransform;
             Place(setup, Center, new Vector2(0f, -10f), new Vector2(1640f, 960f));
 
-            PanelTitle(setup, "setup.title", 60f, new Vector2(0f, -60f), new Vector2(1000f, 80f));
+            // En vertical, una sola columna: jugadores, modo y asientos; luego reglas y dificultad.
+            PortraitMove(setup, Vector2.zero, new Vector2(1000f, 1600f));
+            TextMeshProUGUI setupTitle = PanelTitle(setup, "setup.title", 60f, new Vector2(0f, -60f), new Vector2(1000f, 80f));
+            PortraitMove(setupTitle.rectTransform, new Vector2(0f, -60f), new Vector2(900f, 80f));
 
             // Columna izquierda: jugadores, modo y asientos
             const float leftX = -400f;
@@ -175,6 +186,9 @@ namespace Escoba.Editor.Build
             }
 
             Button[] modes = ButtonRow(setup, "Mode", new[] { "setup.mode.individual", "setup.mode.teams" }, new Vector2(leftX, -330f), new Vector2(300f, 80f), 30f);
+            PortraitMove(setup, "PlayersLabel", new Vector2(0f, -150f));
+            PortraitRow(counts, -leftX, -230f);
+            PortraitRow(modes, -leftX, -330f);
 
             var seatRows = new Object[4];
             var nameInputs = new Object[4];
@@ -185,6 +199,7 @@ namespace Escoba.Editor.Build
             {
                 RectTransform row = CreateRect($"SeatRow{i}", setup);
                 Place(row, new Vector2(0.5f, 1f), new Vector2(leftX, -430f - (i * 82f)), new Vector2(640f, 72f));
+                PortraitMove(row, new Vector2(0f, -430f - (i * 82f)));
 
                 TMP_InputField nameInput = CreateInputField(row, $"NameInput{i}", "player.human", new Vector2(320f, 64f), 32f);
                 Place((RectTransform)nameInput.transform, Center, new Vector2(-150f, 0f), new Vector2(320f, 64f));
@@ -209,15 +224,21 @@ namespace Escoba.Editor.Build
             {
                 Button preset = CreateButton(setup, $"Preset{i}", presetKeys[i], new Vector2(560f, 78f), 34f);
                 Place((RectTransform)preset.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -230f - (i * 92f)), new Vector2(560f, 78f));
+                PortraitMove((RectTransform)preset.transform, new Vector2(0f, -870f - (i * 92f)));
                 presets[i] = preset;
             }
+
+            PortraitMove(setup, "RulesLabel", new Vector2(0f, -790f));
 
             Label(setup, "DifficultyLabel", "setup.difficulty", 38f, new Vector2(rightX, -520f), new Vector2(700f, 56f), TextLight);
             Button[] difficulties = ButtonRow(setup, "Difficulty", new[] { "setup.difficulty.easy", "setup.difficulty.medium", "setup.difficulty.hard" },
                 new Vector2(rightX, -600f), new Vector2(180f, 78f), 16f);
+            PortraitMove(setup, "DifficultyLabel", new Vector2(0f, -1160f));
+            PortraitRow(difficulties, -rightX, -1240f);
 
             TextMeshProUGUI needHuman = CreateText(setup, "NeedHuman", "setup.need_human", 30f, TextAlignmentOptions.Center, Gold);
             Place(needHuman.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 170f), new Vector2(1200f, 50f));
+            PortraitMove(needHuman.rectTransform, new Vector2(0f, 180f), new Vector2(900f, 70f));
 
             Button back = CreateButton(setup, "BackButton", "common.back", new Vector2(320f, 96f));
             Place((RectTransform)back.transform, new Vector2(0.5f, 0f), new Vector2(-220f, 85f), new Vector2(320f, 96f));
@@ -725,7 +746,8 @@ namespace Escoba.Editor.Build
             Image background = CreateImage(parent, "SettingsPanel", Color.white, PanelSprite, true);
             RectTransform panel = background.rectTransform;
             Place(panel, Center, Vector2.zero, new Vector2(1300f, 1000f));
-            PanelTitle(panel, "menu.settings", 60f, new Vector2(0f, -60f), new Vector2(1000f, 80f));
+            TextMeshProUGUI settingsTitle = PanelTitle(panel, "menu.settings", 60f, new Vector2(0f, -60f), new Vector2(1000f, 80f));
+            PortraitMove(settingsTitle.rectTransform, new Vector2(0f, -60f), new Vector2(900f, 80f));
 
             const float labelX = -380f;
             const float controlX = 200f;
@@ -763,6 +785,27 @@ namespace Escoba.Editor.Build
             Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(0f, 74f), new Vector2(360f, 90f));
             MakePrimary(close);
 
+            // En vertical, cada etiqueta encima de su control, en una columna.
+            PortraitMove(panel, Vector2.zero, new Vector2(1000f, 1560f));
+            var labelSize = new Vector2(700f, 60f);
+            PortraitMove(panel, "LanguageLabel", new Vector2(0f, -150f), labelSize);
+            PortraitRow(languages, -controlX, -220f);
+            PortraitMove(panel, "MusicLabel", new Vector2(0f, -310f), labelSize);
+            PortraitMove((RectTransform)music.transform, new Vector2(0f, -370f));
+            PortraitMove(panel, "SfxLabel", new Vector2(0f, -450f), labelSize);
+            PortraitMove((RectTransform)sfx.transform, new Vector2(0f, -510f));
+            PortraitMove(panel, "SpeedLabel", new Vector2(0f, -590f), labelSize);
+            PortraitRow(speeds, -controlX, -660f);
+            PortraitMove(panel, "HighContrastLabel", new Vector2(0f, -750f), labelSize);
+            PortraitMove((RectTransform)highContrast.transform, new Vector2(0f, -820f));
+            PortraitMove(panel, "LargeUiLabel", new Vector2(0f, -910f), labelSize);
+            PortraitMove((RectTransform)largeUi.transform, new Vector2(0f, -980f));
+            PortraitMove(fullscreenRow, new Vector2(0f, -1105f), new Vector2(1000f, 160f));
+            PortraitMove(fullscreenText.rectTransform, new Vector2(0f, 40f), labelSize);
+            PortraitMove((RectTransform)fullscreen.transform, new Vector2(0f, -35f));
+            PortraitMove(panel, "HideNamesLabel", new Vector2(0f, -1230f), labelSize);
+            PortraitMove((RectTransform)hideNames.transform, new Vector2(0f, -1300f));
+
             var settingsPanel = background.gameObject.AddComponent<SettingsPanel>();
             SetField(settingsPanel, "_highContrastButton", highContrast);
             SetField(settingsPanel, "_highContrastLabel", highContrast.GetComponentInChildren<LocalizedText>());
@@ -789,14 +832,24 @@ namespace Escoba.Editor.Build
             Image background = CreateImage(parent, "HowToPlayPanel", Color.white, PanelSprite, true);
             RectTransform panel = background.rectTransform;
             Place(panel, Center, Vector2.zero, new Vector2(1640f, 980f));
+            // En vertical: texto arriba, ejemplo de cartas en medio (HowToPlayPanel encoge las cartas
+            // al ancho del ejemplo) y navegación abajo en dos filas.
+            PortraitMove(panel, Vector2.zero, new Vector2(1000f, 1500f));
 
             TextMeshProUGUI title = PanelTitle(panel, "howto.goal.title", 58f, new Vector2(0f, -65f), new Vector2(1400f, 80f));
+            PortraitMove(title.rectTransform, new Vector2(0f, -65f), new Vector2(900f, 80f), 50f);
             TextMeshProUGUI body = CreateText(panel, "Body", "howto.goal.body", 36f, TextAlignmentOptions.Top, TextLight);
             Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -235f), new Vector2(1440f, 230f));
+            PortraitMove(body.rectTransform, new Vector2(0f, -320f), new Vector2(900f, 400f));
             AutoSize(body, 24f, 36f);
 
+            // El ejemplo se estira a lo ancho del panel (con margen) para que sus cartas quepan.
             RectTransform example = CreateRect("Example", panel);
             Place(example, Center, new Vector2(0f, -70f), new Vector2(1400f, 300f));
+            example.anchorMin = new Vector2(0f, 0.5f);
+            example.anchorMax = new Vector2(1f, 0.5f);
+            example.sizeDelta = new Vector2(-240f, 300f);
+            PortraitMove(example, new Vector2(0f, -80f));
             var slots = new Object[6];
             for (int i = 0; i < slots.Length; i++)
             {
@@ -813,6 +866,7 @@ namespace Escoba.Editor.Build
 
             TextMeshProUGUI caption = CreateText(panel, "Caption", "howto.goal.caption", 34f, TextAlignmentOptions.Center, Gold);
             Place(caption.rectTransform, Center, new Vector2(0f, -275f), new Vector2(1440f, 70f));
+            PortraitMove(caption.rectTransform, new Vector2(0f, -330f), new Vector2(900f, 140f));
             AutoSize(caption, 22f, 34f);
 
             TextMeshProUGUI page = CreateText(panel, "Page", "howto.page", 28f, TextAlignmentOptions.Center, TextLight);
@@ -826,6 +880,10 @@ namespace Escoba.Editor.Build
             Place((RectTransform)next.transform, new Vector2(0.5f, 0f), new Vector2(560f, 85f), new Vector2(320f, 96f));
             MakePrimary(next);
             Place(page.rectTransform, new Vector2(0.5f, 0f), new Vector2(180f, 85f), new Vector2(240f, 50f));
+            PortraitMove((RectTransform)previous.transform, new Vector2(-220f, 200f));
+            PortraitMove((RectTransform)next.transform, new Vector2(220f, 200f));
+            PortraitMove((RectTransform)close.transform, new Vector2(-220f, 85f));
+            PortraitMove(page.rectTransform, new Vector2(220f, 85f));
 
             var howTo = background.gameObject.AddComponent<HowToPlayPanel>();
             SetField(howTo, "_title", title.GetComponent<LocalizedText>());
@@ -853,9 +911,13 @@ namespace Escoba.Editor.Build
             Image background = CreateImage(parent, "OnlinePanel", Color.white, PanelSprite, true);
             RectTransform panel = background.rectTransform;
             Place(panel, Center, Vector2.zero, new Vector2(1640f, 960f));
-            PanelTitle(panel, "online.title", 60f, new Vector2(0f, -50f), new Vector2(1200f, 76f));
+            // En vertical, entrada en una columna: nombre y partida rápida, crear, unirse y salas.
+            PortraitMove(panel, Vector2.zero, new Vector2(1000f, 1840f));
+            TextMeshProUGUI onlineTitle = PanelTitle(panel, "online.title", 60f, new Vector2(0f, -50f), new Vector2(1200f, 76f));
+            PortraitMove(onlineTitle.rectTransform, new Vector2(0f, -50f), new Vector2(900f, 76f));
             TextMeshProUGUI status = CreateText(panel, "Status", "online.connecting", 32f, TextAlignmentOptions.Center, Gold);
             Place(status.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(1500f, 48f));
+            PortraitMove(status.rectTransform, new Vector2(0f, -112f), new Vector2(900f, 48f));
 
             // Entrada
             RectTransform entry = CreateRect("EntryView", panel);
@@ -868,6 +930,9 @@ namespace Escoba.Editor.Build
             Button quick = CreateButton(entry, "QuickButton", "online.quick", new Vector2(360f, 70f), 32f);
             Place((RectTransform)quick.transform, new Vector2(0.5f, 1f), new Vector2(600f, -175f), new Vector2(360f, 70f));
             MakePrimary(quick);
+            PortraitMove(entry, "NameLabel", new Vector2(0f, -180f), new Vector2(700f, 50f));
+            PortraitMove((RectTransform)nameInput.transform, new Vector2(0f, -245f), new Vector2(700f, 64f));
+            PortraitMove((RectTransform)quick.transform, new Vector2(0f, -330f), new Vector2(700f, 76f));
 
             const float leftX = -400f;
             Label(entry, "CreateTitle", "online.create_title", 42f, new Vector2(leftX, -265f), new Vector2(700f, 56f), Gold);
@@ -878,17 +943,22 @@ namespace Escoba.Editor.Build
             }
 
             Button[] modes = ButtonRow(entry, "Mode", new[] { "setup.mode.individual", "setup.mode.teams" }, new Vector2(leftX, -430f), new Vector2(300f, 76f), 30f);
+            PortraitMove(entry, "CreateTitle", new Vector2(0f, -420f));
+            PortraitRow(counts, -leftX, -490f);
+            PortraitRow(modes, -leftX, -575f);
             var presets = new Object[3];
             string[] presetKeys = { "setup.preset.classic21", "setup.preset.quick15", "setup.preset.long31" };
             for (int i = 0; i < presets.Length; i++)
             {
                 Button preset = CreateButton(entry, $"Preset{i}", presetKeys[i], new Vector2(560f, 70f), 32f);
                 Place((RectTransform)preset.transform, new Vector2(0.5f, 1f), new Vector2(leftX, -515f - (i * 80f)), new Vector2(560f, 70f));
+                PortraitMove((RectTransform)preset.transform, new Vector2(0f, -660f - (i * 80f)));
                 presets[i] = preset;
             }
 
             Button create = CreateButton(entry, "CreateButton", "online.create", new Vector2(420f, 90f));
             Place((RectTransform)create.transform, new Vector2(0.5f, 1f), new Vector2(leftX, -775f), new Vector2(420f, 90f));
+            PortraitMove((RectTransform)create.transform, new Vector2(0f, -915f));
             MakePrimary(create);
 
             const float rightX = 480f;
@@ -899,6 +969,9 @@ namespace Escoba.Editor.Build
             Button join = CreateButton(entry, "JoinButton", "online.join", new Vector2(420f, 80f));
             Place((RectTransform)join.transform, new Vector2(0.5f, 1f), new Vector2(rightX, -438f), new Vector2(420f, 80f));
             MakePrimary(join);
+            PortraitMove(entry, "JoinTitle", new Vector2(0f, -1010f));
+            PortraitMove((RectTransform)codeInput.transform, new Vector2(0f, -1085f));
+            PortraitMove((RectTransform)join.transform, new Vector2(0f, -1170f));
 
             // Salas abiertas: hasta 4 filas (anfitrión, tipo de partida y botón Unirse).
             Label(entry, "RoomsTitle", "online.rooms.title", 34f, new Vector2(rightX, -520f), new Vector2(620f, 48f), Gold);
@@ -910,6 +983,7 @@ namespace Escoba.Editor.Build
             {
                 Image rowBackground = CreateImage(entry, $"RoomRow{i}", Color.white, Theme.TableSlot);
                 Place(rowBackground.rectTransform, new Vector2(0.5f, 1f), new Vector2(rightX, -595f - (i * 74f)), new Vector2(620f, 66f));
+                PortraitMove(rowBackground.rectTransform, new Vector2(0f, -1325f - (i * 74f)), new Vector2(900f, 66f));
                 TextMeshProUGUI rowText = CreateText(rowBackground.transform, "Text", null, 26f, TextAlignmentOptions.Left, TextLight);
                 Place(rowText.rectTransform, new Vector2(0f, 0.5f), new Vector2(230f, 0f), new Vector2(440f, 62f));
                 AutoSize(rowText, 15f, 26f);
@@ -923,23 +997,29 @@ namespace Escoba.Editor.Build
 
             TextMeshProUGUI roomsMessage = CreateText(entry, "RoomsMessage", "online.rooms.searching", 28f, TextAlignmentOptions.Center, TextLight);
             Place(roomsMessage.rectTransform, new Vector2(0.5f, 1f), new Vector2(rightX, -640f), new Vector2(600f, 120f));
+            PortraitMove(entry, "RoomsTitle", new Vector2(0f, -1255f));
+            PortraitMove(roomsMessage.rectTransform, new Vector2(0f, -1370f), new Vector2(880f, 120f));
 
             Button back = CreateButton(entry, "BackButton", "common.back", new Vector2(320f, 80f));
             Place((RectTransform)back.transform, new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(320f, 80f));
+            PortraitMove((RectTransform)back.transform, new Vector2(0f, 85f));
 
             // Sala de espera
             RectTransform room = CreateRect("RoomView", panel);
             Stretch(room, 0f);
             TextMeshProUGUI code = CreateText(room, "Code", "online.room_code", 80f, TextAlignmentOptions.Center, Gold);
             Place(code.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -240f), new Vector2(1500f, 110f));
+            PortraitMove(code.rectTransform, new Vector2(0f, -260f), new Vector2(900f, 110f), 64f);
             TitleStyle(code);
             TextMeshProUGUI share = CreateText(room, "ShareHint", "online.share_code", 32f, TextAlignmentOptions.Center, TextLight);
             Place(share.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -330f), new Vector2(1400f, 48f));
+            PortraitMove(share.rectTransform, new Vector2(0f, -370f), new Vector2(900f, 100f));
             var seatTexts = new Object[4];
             for (int i = 0; i < seatTexts.Length; i++)
             {
                 TextMeshProUGUI seat = CreateText(room, $"Seat{i}", null, 46f, TextAlignmentOptions.Center, TextLight);
                 Place(seat.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -430f - (i * 78f)), new Vector2(1000f, 64f));
+                PortraitMove(seat.rectTransform, new Vector2(0f, -500f - (i * 78f)), new Vector2(900f, 64f));
                 seatTexts[i] = seat;
             }
 
@@ -947,12 +1027,14 @@ namespace Escoba.Editor.Build
             Stretch(hostControls, 0f);
             TextMeshProUGUI note = CreateText(hostControls, "EmptyNote", "online.empty_note", 30f, TextAlignmentOptions.Center, TextLight);
             Place(note.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -770f), new Vector2(1400f, 44f));
+            PortraitMove(note.rectTransform, new Vector2(0f, -860f), new Vector2(900f, 90f));
             Button start = CreateButton(hostControls, "StartButton", "setup.start", new Vector2(360f, 96f));
             Place((RectTransform)start.transform, new Vector2(0.5f, 0f), new Vector2(220f, 85f), new Vector2(360f, 96f));
             MakePrimary(start);
 
             TextMeshProUGUI clientHint = CreateText(room, "ClientHint", "online.waiting_host", 34f, TextAlignmentOptions.Center, Gold);
             Place(clientHint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -770f), new Vector2(1400f, 50f));
+            PortraitMove(clientHint.rectTransform, new Vector2(0f, -860f), new Vector2(900f, 90f));
             Button leave = CreateButton(room, "LeaveButton", "online.leave", new Vector2(360f, 96f));
             Place((RectTransform)leave.transform, new Vector2(0.5f, 0f), new Vector2(-220f, 85f), new Vector2(360f, 96f));
 
@@ -990,10 +1072,13 @@ namespace Escoba.Editor.Build
             Image background = CreateImage(parent, "CreditsPanel", Color.white, PanelSprite, true);
             RectTransform panel = background.rectTransform;
             Place(panel, Center, Vector2.zero, new Vector2(1640f, 980f));
-            PanelTitle(panel, "menu.credits", 58f, new Vector2(0f, -65f), new Vector2(1400f, 80f));
+            PortraitMove(panel, Vector2.zero, new Vector2(1000f, 1700f));
+            TextMeshProUGUI creditsTitle = PanelTitle(panel, "menu.credits", 58f, new Vector2(0f, -65f), new Vector2(1400f, 80f));
+            PortraitMove(creditsTitle.rectTransform, new Vector2(0f, -65f), new Vector2(900f, 80f));
 
             TextMeshProUGUI body = CreateText(panel, "Body", "credits.body", 30f, TextAlignmentOptions.Top, TextLight);
             Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -490f), new Vector2(1480f, 700f));
+            PortraitMove(body.rectTransform, new Vector2(0f, -780f), new Vector2(900f, 1300f));
             AutoSize(body, 18f, 30f);
             body.lineSpacing = 6f;
 
@@ -1056,6 +1141,34 @@ namespace Escoba.Editor.Build
             return Portrait(rect, portrait);
         }
 
+        /// <summary>Colocación vertical con las mismas anclas: solo cambia posición y, si se da, tamaño y letra.</summary>
+        private static OrientationLayout PortraitMove(RectTransform rect, Vector2 position, Vector2? size = null, float fontSize = 0f)
+        {
+            RectLayout portrait = RectLayout.From(rect);
+            portrait.AnchoredPosition = position;
+            portrait.SizeDelta = size ?? rect.sizeDelta;
+            portrait.FontSize = fontSize;
+            portrait.Visible = rect.gameObject.activeSelf;
+            return Portrait(rect, portrait);
+        }
+
+        /// <summary>Recoloca en vertical una fila de botones: desplaza su x y les da otra altura (y).</summary>
+        private static void PortraitRow(Button[] buttons, float dx, float y)
+        {
+            foreach (Button button in buttons)
+            {
+                var rect = (RectTransform)button.transform;
+                PortraitMove(rect, new Vector2(rect.anchoredPosition.x + dx, y));
+            }
+        }
+
+        /// <summary>Recoloca en vertical el hijo <paramref name="path"/> de <paramref name="parent"/>.</summary>
+        private static void PortraitMove(Transform parent, string path, Vector2 position, Vector2? size = null, float fontSize = 0f)
+        {
+            Transform child = parent.Find(path) ?? throw new InvalidOperationException($"No existe {path} en {parent.name}.");
+            PortraitMove((RectTransform)child, position, size, fontSize);
+        }
+
         /// <summary>Variante con la colocación vertical completa (anclas estiradas, oculto…).</summary>
         private static OrientationLayout Portrait(RectTransform rect, RectLayout portrait, params Behaviour[] portraitOnly)
         {
@@ -1112,8 +1225,9 @@ namespace Escoba.Editor.Build
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             scaler.referenceResolution = ReferenceResolution;
             // Orientación de la interfaz (horizontal/vertical); el escalado elige diseño de referencia
-            // según ella. El diseño vertical se activa escena a escena (_portraitSupported, hito M7).
+            // según ella. Todas las escenas con Canvas tienen diseño vertical (hito M7).
             var watcher = canvasObject.AddComponent<ScreenOrientationWatcher>();
+            SetField(watcher, "_portraitSupported", true);
             var safeScaler = canvasObject.AddComponent<SafeCanvasScaler>();
             SetField(safeScaler, "_watcher", watcher);
             canvasObject.AddComponent<GraphicRaycaster>();

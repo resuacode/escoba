@@ -107,6 +107,15 @@ namespace Escoba.App
             }
         }
 
+        private void OnRectTransformDimensionsChange()
+        {
+            // Al girar la pantalla el panel cambia de tamaño: se recoloca el ejemplo de la página.
+            if (_wired && isActiveAndEnabled && PageIndex >= 0 && PageIndex < PageCount)
+            {
+                LayoutExample(HowToPlayGuide.Pages[PageIndex]);
+            }
+        }
+
         private void Wire()
         {
             if (_wired)
@@ -124,12 +133,22 @@ namespace Escoba.App
         {
             CardSkin skin = AppContext.Settings != null ? AppContext.Settings.CardSkin : null;
             Vector2 native = skin != null ? skin.NativeSize : new Vector2(2f, 3f);
-            float cardWidth = _cardHeight * native.x / Mathf.Max(1f, native.y);
-            var size = new Vector2(cardWidth, _cardHeight);
-
+            float aspect = native.x / Mathf.Max(1f, native.y);
             int played = page.Played.Count;
             int table = page.Table.Count;
             int total = Mathf.Min(played + table, _cardSlots.Length);
+
+            // Las cartas encogen si no caben a lo ancho del ejemplo (p. ej. en vertical).
+            float gaps = (Mathf.Max(0, total - 1) * _cardGap) + (played > 0 && table > 0 ? _groupGap - _cardGap : 0f);
+            float available = _exampleArea != null ? _exampleArea.rect.width : 0f;
+            float cardHeight = _cardHeight;
+            if (total > 0 && available > 0f)
+            {
+                cardHeight = Mathf.Min(_cardHeight, (available - gaps) / total / aspect);
+            }
+
+            float cardWidth = cardHeight * aspect;
+            var size = new Vector2(cardWidth, cardHeight);
             float GroupWidth(int count) => count <= 0 ? 0f : (count * cardWidth) + ((count - 1) * _cardGap);
             float width = GroupWidth(played) + GroupWidth(table) + (played > 0 && table > 0 ? _groupGap : 0f);
             float x = -width / 2f;
@@ -162,7 +181,7 @@ namespace Escoba.App
             _tableLabel.gameObject.SetActive(labels && table > 0);
             if (labels)
             {
-                float labelY = (_cardHeight / 2f) + 34f;
+                float labelY = (cardHeight / 2f) + 34f;
                 _playedLabel.anchoredPosition = new Vector2((-width / 2f) + (GroupWidth(played) / 2f), labelY);
                 _tableLabel.anchoredPosition = new Vector2((width / 2f) - (GroupWidth(table) / 2f), labelY);
             }

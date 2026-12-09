@@ -85,19 +85,21 @@ Plan del hito **M7**: que el juego se vea y se juegue bien con el móvil en vert
   - fin de partida y pausa: ya caben (1000 y 900 de ancho);
   - tutorial: franja a lo ancho arriba, con el texto a la izquierda y los botones a la derecha; tapa la ficha del rival y deja ver su mano, la mesa, la mano propia y los botones de jugada;
   - aviso «¡Escoba!» (recolocado en la fase 2) y partículas (salen de las cartas o de la mesa, que ya están en su sitio).
-- La escena de juego sigue sin girar sola (`_portraitSupported` falso) hasta la fase 5: desde la pausa se abren Ajustes y Cómo se juega, que aún no tienen diseño vertical.
+- Desde la fase 5 todas las escenas giran solas (`_portraitSupported` verdadero en el `ScreenOrientationWatcher` de cada escena).
 
 ## 6. Menús en vertical
 
 | Pantalla | Cambio |
 |---|---|
-| Menú principal | Título arriba más pequeño; botonera a lo ancho (90 % del ancho) |
-| Nueva partida | Una columna con desplazamiento: jugadores → modo → asientos → reglas → dificultad; Volver/Comezar fijos abajo |
-| Ajustes | Etiqueta encima de cada control; desplazamiento |
-| Cómo se juega | Texto arriba, ejemplo de cartas reducido, navegación abajo |
-| Créditos | Texto con desplazamiento |
-| Online | Entrada en una columna (nombre, partida rápida, crear, unirse, salas); sala de espera igual |
-| Pausa, resumen, fin de partida, tutorial | Paneles al ancho de la pantalla; el resumen usa columnas más estrechas o abreviaturas |
+| Menú principal | Título arriba (1000 de ancho); botonera en una columna de 820 de ancho justo debajo |
+| Nueva partida | Panel de 1000×1600 en una columna: jugadores → modo → asientos → reglas → dificultad; Volver/Comezar abajo |
+| Ajustes | Panel de 1000×1560 con la etiqueta encima de cada control |
+| Cómo se juega | Texto arriba, ejemplo de cartas a lo ancho (`HowToPlayPanel` reduce las cartas si no caben y recoloca al cambiar de tamaño), pie y navegación abajo en dos filas |
+| Créditos | Panel de 1000×1700; el texto cabe entero, también con interfaz grande |
+| Online | Entrada en una columna de 1000×1840 (nombre, partida rápida, crear, unirse, salas); en la sala de espera, código, asientos y avisos en columna |
+| Pausa, resumen, fin de partida, tutorial | Paneles al ancho de la pantalla; el resumen usa columnas más estrechas |
+
+Al final no hizo falta desplazamiento: todo cabe en 1080×1920 con la zona segura. Lo comprueba `Portrait_Menus_FitOnScreenWithoutOverlapping` (PlayMode). La colocación vertical de los menús se declara con `SceneBuilder.PortraitMove` (conserva las anclas de horizontal) y `PortraitRow` (fila de botones).
 
 ## 7. Plataformas
 

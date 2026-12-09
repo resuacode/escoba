@@ -224,6 +224,7 @@ namespace Escoba.Tests.EditMode
                         canvases++;
                         var watcher = scaler.GetComponent<ScreenOrientationWatcher>();
                         Assert.That(watcher, Is.Not.Null, $"{sceneName}: falta ScreenOrientationWatcher");
+                        Assert.That(watcher.PortraitSupported, Is.True, $"{sceneName}: sin diseño vertical");
                         var serialized = new SerializedObject(scaler);
                         Assert.That(serialized.FindProperty("_watcher").objectReferenceValue, Is.SameAs(watcher), $"{sceneName}: escalado sin vigía");
 
