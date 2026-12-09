@@ -109,6 +109,7 @@ Estado: **M0–M4 completados, M5 casi completo (versión 0.6.0); M6 en curso (0
 - [x] ELO local: perfil guardado, intercambio de nivel e identificador en la sala, resultado y penalización por abandono (también si se cierra la app) y nota en pantalla (2026-12-09)
 - [x] Backend de ranking escrito y probado en local (`backend/`: Worker + D1, consenso de informes, baneos); cliente HTTP en el juego (2026-12-09)
 - [ ] Desplegar el backend (cuenta de Cloudflare, `backend/README.md`), poner la URL en `GameSettings` y probarlo con dos jugadores
-- [ ] Cliente: pedir los niveles al backend al entrar en la sala (hoy se declaran) y consultar `/v1/bans` para no admitir baneados
+- [x] Cliente: nivel verificado del backend al arrancar y en la sala (el host lo sustituye) y baneos remotos por `/v1/bans` en cliente, host y backend (2026-12-09)
+- [ ] Cómo localizar el identificador de un jugador problemático (botón «Copiar ID» o denuncias); de momento se busca a mano en `players`
 - [ ] Reconexión y reinicio de ronda si cae el Master Client
 - [x] Menús online y textos es/gl/en (gallego revisado con el DRAG: anfitrión, agardar, sala) (2026-12-02)

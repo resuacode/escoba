@@ -31,6 +31,26 @@ namespace Escoba.App
         public int rating;
     }
 
+    [Serializable]
+    public sealed class BackendBansResponse
+    {
+        public string[] hashes;
+    }
+
+    [Serializable]
+    public sealed class BackendRatingsResponse
+    {
+        public BackendRatingEntry[] ratings;
+    }
+
+    [Serializable]
+    public sealed class BackendRatingEntry
+    {
+        public string id;
+        public int rating;
+        public int matches;
+    }
+
     /// <summary>
     /// Cliente HTTP del backend de ranking (Cloudflare Worker). Si no hay URL configurada en
     /// <see cref="GameSettings"/>, no hace nada y el ELO queda solo en el dispositivo. Usa corrutinas de
@@ -94,6 +114,75 @@ namespace Escoba.App
                 {
                     Debug.LogWarning($"[Escoba] No se pudo registrar el identificador en el backend de ranking: {request.error}");
                 }
+            }
+        }
+
+        /// <summary>Interpreta la respuesta de <c>GET /v1/ratings</c>; null si no es válida.</summary>
+        public static BackendRatingsResponse ParseRatings(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                return null;
+            }
+
+            try
+            {
+                return JsonUtility.FromJson<BackendRatingsResponse>(json);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Consulta la lista de baneos (hashes SHA-256). <paramref name="done"/> recibe null si falla.</summary>
+        public static IEnumerator FetchBans(string baseUrl, Action<string[]> done)
+        {
+            if (string.IsNullOrEmpty(baseUrl))
+            {
+                done?.Invoke(null);
+                yield break;
+            }
+
+            using (var request = UnityWebRequest.Get(baseUrl.TrimEnd('/') + "/v1/bans"))
+            {
+                request.timeout = 10;
+                yield return request.SendWebRequest();
+                string[] hashes = null;
+                if (request.result == UnityWebRequest.Result.Success)
+                {
+                    try
+                    {
+                        hashes = JsonUtility.FromJson<BackendBansResponse>(request.downloadHandler.text)?.hashes;
+                    }
+                    catch (ArgumentException)
+                    {
+                    }
+                }
+
+                done?.Invoke(hashes);
+            }
+        }
+
+        /// <summary>
+        /// Consulta el nivel verificado de hasta 4 jugadores. <paramref name="done"/> recibe las entradas
+        /// (null si no hay URL, conexión o respuesta válida).
+        /// </summary>
+        public static IEnumerator FetchRatings(string baseUrl, string[] playerIds, Action<BackendRatingEntry[]> done)
+        {
+            if (string.IsNullOrEmpty(baseUrl) || playerIds == null || playerIds.Length == 0 || playerIds.Length > 4)
+            {
+                done?.Invoke(null);
+                yield break;
+            }
+
+            using (var request = UnityWebRequest.Get(baseUrl.TrimEnd('/') + "/v1/ratings?ids=" + string.Join(",", playerIds)))
+            {
+                request.timeout = 10;
+                yield return request.SendWebRequest();
+                done?.Invoke(request.result == UnityWebRequest.Result.Success
+                    ? ParseRatings(request.downloadHandler.text)?.ratings
+                    : null);
             }
         }
 

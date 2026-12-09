@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Linq;
 using UnityEngine;
 
 namespace Escoba.App
@@ -21,9 +23,24 @@ namespace Escoba.App
             if (!_identityRegistered && !Application.isBatchMode && AppContext.Rating != null && !string.IsNullOrEmpty(AppContext.Settings.RatingBackendUrl))
             {
                 _identityRegistered = true;
-                StartCoroutine(RatingBackendClient.Register(
-                    AppContext.Settings.RatingBackendUrl, AppContext.Rating.PlayerId, AppContext.Rating.Secret));
+                StartCoroutine(RegisterAndSync());
             }
+        }
+
+        /// <summary>Registra el identificador y adopta el nivel verificado del backend (manda sobre el local).</summary>
+        private static IEnumerator RegisterAndSync()
+        {
+            string url = AppContext.Settings.RatingBackendUrl;
+            yield return RatingBackendClient.Register(url, AppContext.Rating.PlayerId, AppContext.Rating.Secret);
+            yield return RatingBackendClient.FetchBans(url, hashes => AppContext.Bans?.Replace(hashes));
+            yield return RatingBackendClient.FetchRatings(url, new[] { AppContext.Rating.PlayerId }, entries =>
+            {
+                BackendRatingEntry mine = entries?.FirstOrDefault(e => e.id == AppContext.Rating.PlayerId);
+                if (mine != null && !AppContext.Rating.HasPending)
+                {
+                    AppContext.Rating.SetRating(mine.rating);
+                }
+            });
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

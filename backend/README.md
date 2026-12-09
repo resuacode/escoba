@@ -41,17 +41,21 @@ y `npx wrangler dev`.
 
 ## Baneos
 
-El identificador de un jugador se ve en los registros del juego. Para banearlo se guarda el SHA-256 del identificador:
+Se banea por identificador de jugador (32 caracteres hexadecimales; se ve en la tabla `players`). En la base solo se
+guarda su SHA-256, el mismo hash que calculan el Worker y el juego. Desde `backend/`:
 
 ```sh
-# PowerShell: calcula el hash del identificador
-$id = "0123456789abcdef0123456789abcdef"
-$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($id))).Replace("-","").ToLower()
-npx wrangler d1 execute escoba-ratings --remote --command "INSERT INTO bans (hash, reason, created_at) VALUES ('$hash', 'trampas', strftime('%s','now')*1000)"
+npm run ban -- 0123456789abcdef0123456789abcdef "motivo"   # banea
+npm run unban -- 0123456789abcdef0123456789abcdef          # levanta el baneo
 ```
 
-Un baneado ya no puede informar de partidas. (Que el cliente consulte `/v1/bans` para no entrar en salas ni
-admitir a baneados está en el ROADMAP.)
+Efectos:
+- **Cliente:** descarga `/v1/bans` al arrancar y no deja crear ni unirse a salas online (aviso «acceso suspendido»).
+- **Host:** rechaza con el mismo aviso a un baneado que intente entrar en su sala.
+- **Backend:** un baneado no puede informar, y una partida con un baneado entre los humanos no puntúa para nadie.
+
+Límite: el identificador es anónimo y vive en el dispositivo, así que quien borre los datos del navegador obtiene uno
+nuevo. El baneo frena el uso casual, no a un infractor decidido.
 
 ## Límites del plan gratuito
 

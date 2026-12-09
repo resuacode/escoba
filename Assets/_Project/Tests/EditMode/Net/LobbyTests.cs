@@ -358,6 +358,47 @@ namespace Escoba.Tests.EditMode
             Assert.That(clientSession.MalformedCount, Is.EqualTo(0));
         }
 
+        [Test]
+        public void Host_SetVerifiedRating_ReplacesDeclaredLevelAndTellsClients()
+        {
+            string idA = new string('a', 32);
+            string idB = new string('b', 32);
+            var network = new LocalNetwork();
+            INetworkTransport hostTransport = network.CreatePeer();
+            var host = new LobbyHost(hostTransport, 2, false, 1, "Ana", 1500, idA);
+            var client = new LobbyClient(network.CreatePeer(), hostTransport.LocalPeerId, "Beto", 2400, idB);
+            client.Join();
+            network.DeliverAll();
+            Assert.That(client.Ratings[1], Is.EqualTo(2400));
+
+            bool found = host.SetVerifiedRating(idB, 1016);
+            network.DeliverAll();
+
+            Assert.That(found, Is.True);
+            Assert.That(host.Ratings[1], Is.EqualTo(1016));
+            Assert.That(client.Ratings[1], Is.EqualTo(1016));
+            Assert.That(host.SetVerifiedRating(new string('c', 32), 900), Is.False);
+        }
+
+        [Test]
+        public void Host_JoinerWithBannedId_IsRejectedAndNotAdded()
+        {
+            string idA = new string('a', 32);
+            string idB = new string('b', 32);
+            var network = new LocalNetwork();
+            INetworkTransport hostTransport = network.CreatePeer();
+            var host = new LobbyHost(hostTransport, 2, false, 1, "Ana", 1000, idA, id => id == idB);
+            var client = new LobbyClient(network.CreatePeer(), hostTransport.LocalPeerId, "Beto", 1000, idB);
+            LobbyError? rejected = null;
+            client.Rejected += e => rejected = e;
+
+            client.Join();
+            network.DeliverAll();
+
+            Assert.That(rejected, Is.EqualTo(LobbyError.Banned));
+            Assert.That(host.HumanCount, Is.EqualTo(1));
+        }
+
         private static RulesConfig Rules() => new RulesConfig { PlayerCount = 2 };
     }
 }

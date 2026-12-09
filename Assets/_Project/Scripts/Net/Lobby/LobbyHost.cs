@@ -15,11 +15,14 @@ namespace Escoba.Net
     {
         private readonly INetworkTransport _transport;
         private readonly List<Member> _members = new List<Member>();
+        private readonly Func<string, bool> _isBanned;
         private bool _started;
 
+        /// <param name="isBanned">Indica si un identificador de jugador está baneado (null = nadie lo está).</param>
         public LobbyHost(INetworkTransport transport, int capacity, bool teams, int presetIndex, string hostName,
-            int hostRating = EloCalculator.InitialRating, string hostPlayerId = "")
+            int hostRating = EloCalculator.InitialRating, string hostPlayerId = "", Func<string, bool> isBanned = null)
         {
+            _isBanned = isBanned;
             if (capacity < 2 || capacity > 4)
             {
                 throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "La sala admite de 2 a 4 jugadores.");
@@ -66,6 +69,33 @@ namespace Escoba.Net
 
         /// <summary>Cambia la lista de jugadores.</summary>
         public event Action MembersChanged;
+
+        /// <summary>
+        /// Sustituye el nivel declarado por un jugador por el verificado (el del backend de ranking). Si cambia,
+        /// avisa a los clientes. Devuelve false si no hay nadie con ese identificador en la sala.
+        /// </summary>
+        public bool SetVerifiedRating(string playerId, int rating)
+        {
+            int clamped = EloCalculator.Clamp(rating);
+            for (int i = 0; i < _members.Count; i++)
+            {
+                Member m = _members[i];
+                if (m.PlayerId.Length == 0 || m.PlayerId != playerId)
+                {
+                    continue;
+                }
+
+                if (m.Rating != clamped)
+                {
+                    _members[i] = new Member(m.PeerId, m.Name, clamped, m.PlayerId);
+                    Changed();
+                }
+
+                return true;
+            }
+
+            return false;
+        }
 
         /// <summary>Envía el estado actual a todos los clientes (al abrir la sala o si cambian los ajustes).</summary>
         public void Broadcast()
@@ -150,6 +180,13 @@ namespace Escoba.Net
             if (_started)
             {
                 Send(fromPeer, new LobbyRejectedMessage(LobbyError.AlreadyStarted));
+                return;
+            }
+
+            string helloId = Escoba.Core.PlayerIds.Sanitize(hello.PlayerId);
+            if (helloId.Length > 0 && _isBanned != null && _isBanned(helloId))
+            {
+                Send(fromPeer, new LobbyRejectedMessage(LobbyError.Banned));
                 return;
             }
 

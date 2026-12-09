@@ -8,5 +8,8 @@ namespace Escoba.Net
 
         /// <summary>La partida ya ha empezado.</summary>
         AlreadyStarted = 2,
+
+        /// <summary>El identificador del jugador está baneado.</summary>
+        Banned = 3,
     }
 }

@@ -189,6 +189,7 @@
     { "key": "online.error.connect", "value": "Could not connect to the server: {0}" },
     { "key": "online.error.no_room", "value": "There is no room with that code" },
     { "key": "online.error.full", "value": "The room is full" },
+    { "key": "online.error.banned", "value": "Your access to online play is suspended" },
     { "key": "online.error.started", "value": "The game has already started" },
     { "key": "online.error.host_left", "value": "The host closed the room" },
     { "key": "online.error.timeout", "value": "The room is not responding" },

@@ -162,6 +162,58 @@ namespace Escoba.App
             }
         }
 
+        private readonly HashSet<string> _verifiedIds = new HashSet<string>();
+        private bool _verifying;
+
+        /// <summary>
+        /// El host sustituye el nivel declarado por cada jugador por el del backend de ranking (una consulta
+        /// por cambio de miembros; los ya verificados no se repiten). Sin backend o sin conexión se conserva
+        /// el declarado.
+        /// </summary>
+        private void VerifyRatings()
+        {
+            string url = AppContext.Settings.RatingBackendUrl;
+            if (_host == null || _verifying || string.IsNullOrEmpty(url))
+            {
+                return;
+            }
+
+            var pending = new List<string>();
+            foreach (string id in _host.PlayerIds)
+            {
+                if (!string.IsNullOrEmpty(id) && !_verifiedIds.Contains(id) && !pending.Contains(id))
+                {
+                    pending.Add(id);
+                }
+            }
+
+            if (pending.Count == 0)
+            {
+                return;
+            }
+
+            _verifying = true;
+            StartCoroutine(RatingBackendClient.FetchRatings(url, pending.ToArray(), entries =>
+            {
+                _verifying = false;
+                if (_host == null)
+                {
+                    return;
+                }
+
+                if (entries != null)
+                {
+                    foreach (BackendRatingEntry entry in entries)
+                    {
+                        _verifiedIds.Add(entry.id);
+                        _host.SetVerifiedRating(entry.id, entry.rating);
+                    }
+                }
+
+                VerifyRatings(); // por si entró alguien mientras se consultaba
+            }));
+        }
+
         private void OnLanguageChanged()
         {
             if (IsOpen && InRoom)
@@ -421,6 +473,11 @@ namespace Escoba.App
                 return;
             }
 
+            if (IsLocalBanned())
+            {
+                return;
+            }
+
             if (!TryGetPlayerName(out _))
             {
                 return;
@@ -495,6 +552,11 @@ namespace Escoba.App
                 return;
             }
 
+            if (IsLocalBanned())
+            {
+                return;
+            }
+
             if (!TryGetPlayerName(out _))
             {
                 return;
@@ -538,9 +600,12 @@ namespace Escoba.App
                     AppContext.OnlineSession = session;
                     _code = code;
                     _quickRoom = quick;
-                    _host = new LobbyHost(session.Transport, capacity, teams, presetIndex, name, AppContext.Rating.Rating, AppContext.Rating.PlayerId);
+                    _host = new LobbyHost(session.Transport, capacity, teams, presetIndex, name, AppContext.Rating.Rating, AppContext.Rating.PlayerId, AppContext.Bans.IsBanned);
                     _host.MembersChanged += RefreshRoom;
+                    _host.MembersChanged += VerifyRatings;
+                    _verifiedIds.Clear();
                     ShowRoom();
+                    VerifyRatings();
                     return;
                 }
 
@@ -561,6 +626,11 @@ namespace Escoba.App
         private async Task JoinRoomAsync(string codeOverride = null)
         {
             if (_busy)
+            {
+                return;
+            }
+
+            if (IsLocalBanned())
             {
                 return;
             }
@@ -779,7 +849,9 @@ namespace Escoba.App
         {
             LeaveRoom();
             ShowEntry();
-            ShowStatus(error == LobbyError.RoomFull ? "online.error.full" : "online.error.started");
+            ShowStatus(error == LobbyError.RoomFull ? "online.error.full"
+                : error == LobbyError.Banned ? "online.error.banned"
+                : "online.error.started");
         }
 
         private void OnHostLeft()
@@ -863,6 +935,18 @@ namespace Escoba.App
         {
             _busy = busy;
             RefreshEntry();
+        }
+
+        /// <summary>Si el identificador de este dispositivo está baneado, avisa y no deja usar el modo online.</summary>
+        private bool IsLocalBanned()
+        {
+            if (!AppContext.Bans.IsBanned(AppContext.Rating.PlayerId))
+            {
+                return false;
+            }
+
+            ShowStatus("online.error.banned");
+            return true;
         }
 
         private void ShowStatus(string key, params object[] args)

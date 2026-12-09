@@ -169,6 +169,14 @@ async function postReport(request, env) {
     return matchResponse(existing.status, existing.result); // Idempotente: repetir el informe devuelve el resultado.
   }
 
+  // Una partida con un baneado entre los humanos no puntúa para nadie (él no puede informar y bloquearía el consenso).
+  for (const p of report.participants) {
+    if (p.human && p.playerId !== '' && (await isBanned(env, p.playerId))) {
+      await closeMatch(env, matchId, 'unrated', null);
+      return matchResponse('unrated', null);
+    }
+  }
+
   await env.DB.prepare('INSERT OR REPLACE INTO reports (match_id, reporter, canonical, created_at) VALUES (?, ?, ?, ?)')
     .bind(matchId, reporter, canonical, Date.now())
     .run();

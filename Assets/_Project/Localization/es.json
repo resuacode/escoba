@@ -189,6 +189,7 @@
     { "key": "online.error.connect", "value": "No se pudo conectar con el servidor: {0}" },
     { "key": "online.error.no_room", "value": "No existe ninguna sala con ese código" },
     { "key": "online.error.full", "value": "La sala está llena" },
+    { "key": "online.error.banned", "value": "Tu acceso al juego en línea está suspendido" },
     { "key": "online.error.started", "value": "La partida ya ha empezado" },
     { "key": "online.error.host_left", "value": "El anfitrión ha cerrado la sala" },
     { "key": "online.error.timeout", "value": "La sala no responde" },
